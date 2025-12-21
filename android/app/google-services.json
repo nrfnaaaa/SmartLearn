@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1017359422720",
+    "project_id": "smartlearn-1810b",
+    "storage_bucket": "smartlearn-1810b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1017359422720:android:845fce68aebbe424f4cfe5",
+        "android_client_info": {
+          "package_name": "com.example.se_lab_project"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3w8cLqwQyXLJ-M74yqpQlvVdvIcHL-Ik"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

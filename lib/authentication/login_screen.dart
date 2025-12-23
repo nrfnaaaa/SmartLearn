@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'auth_service.dart';
 import 'register_screen.dart';
+import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
@@ -25,14 +26,25 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      await _authService.signInWithEmailAndPassword(
+      final user = await _authService.signInWithEmailAndPassword(
         _emailController.text.trim(),
         _passwordController.text.trim(),
       );
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Login successful")),
-      );
+      if (user != null) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => HomeScreen(
+              userEmail: _emailController.text.trim(),
+            ),
+          ),
+        );
+      } else {
+        setState(() {
+          _error = 'Login failed. Please check your credentials.';
+        });
+      }
     } catch (e) {
       setState(() {
         _error = e.toString();
@@ -52,15 +64,12 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              // Top section: logo, text, feature boxes
+              // Top Section
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20),
                 child: Column(
                   children: [
-                    Image.asset(
-                      'assets/images/brainybytes.png',
-                      height: 140,
-                    ),
+                    Image.asset('assets/images/brainybytes.png', height: 140),
                     const SizedBox(height: 8),
                     const Text(
                       "SmartLearn",
@@ -71,10 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      "by BrainyBytes",
-                      style: TextStyle(fontSize: 14, color: Colors.black54),
-                    ),
+                    const Text("by BrainyBytes", style: TextStyle(fontSize: 14, color: Colors.black54)),
                     const SizedBox(height: 4),
                     const Text(
                       "Adaptive AI for Personalized Learning",
@@ -94,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
 
-              // Bottom section: curved container with form
+              // Form Section
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(24.0),
@@ -108,15 +114,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      "Welcome Back",
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                    ),
+                    const Text("Welcome Back", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 16),
-                    const Text(
-                      "I am a:",
-                      style: TextStyle(fontSize: 16, color: Colors.black54),
-                    ),
+                    const Text("I am a:", style: TextStyle(fontSize: 16, color: Colors.black54)),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -126,7 +126,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                     const SizedBox(height: 20),
-                    // Email field
+
+                    // Email
                     TextField(
                       controller: _emailController,
                       decoration: InputDecoration(
@@ -137,32 +138,34 @@ class _LoginScreenState extends State<LoginScreen> {
                         filled: true,
                         fillColor: const Color(0xFFF5F5F5),
                         border: const OutlineInputBorder(),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
                       ),
                     ),
                     const SizedBox(height: 12),
-                    // Password field
+
+                    // Password
                     TextField(
                       controller: _passwordController,
+                      obscureText: true,
                       decoration: InputDecoration(
                         labelText: "Password",
                         hintText: "Enter your password",
                         filled: true,
                         fillColor: const Color(0xFFF5F5F5),
                         border: const OutlineInputBorder(),
-                        suffix: TextButton(
-                          onPressed: () {
-                            // TODO: Add forgot password action
-                          },
-                          child: const Text(
-                            "Forgot?",
-                            style: TextStyle(fontSize: 12),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                        suffixIcon: SizedBox(
+                          width: 80,
+                          child: TextButton(
+                            onPressed: () {},
+                            child: const Text("Forgot?", style: TextStyle(fontSize: 12)),
                           ),
                         ),
                       ),
-                      obscureText: true,
                     ),
                     const SizedBox(height: 20),
-                    // Sign in button
+
+                    // Sign In
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
@@ -170,18 +173,19 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF9C8AF1),
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        child: Text(
+                        child: _isLoading
+                            ? const CircularProgressIndicator(color: Colors.white)
+                            : Text(
                           "Sign In as $_selectedRole",
                           style: const TextStyle(fontSize: 16),
                         ),
                       ),
                     ),
                     const SizedBox(height: 12),
-                    // Sign up link
+
+                    // Sign Up link
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -190,27 +194,21 @@ class _LoginScreenState extends State<LoginScreen> {
                           onTap: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(
-                                  builder: (context) => const RegisterScreen()),
+                              MaterialPageRoute(builder: (context) => const RegisterScreen()),
                             );
                           },
                           child: const Text(
                             "Sign Up",
-                            style: TextStyle(
-                              color: Color(0xFF4B3BFF),
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: TextStyle(color: Color(0xFF4B3BFF), fontWeight: FontWeight.bold),
                           ),
                         )
                       ],
                     ),
                     const SizedBox(height: 20),
+
                     if (_error.isNotEmpty)
                       Center(
-                        child: Text(
-                          _error,
-                          style: const TextStyle(color: Colors.red),
-                        ),
+                        child: Text(_error, style: const TextStyle(color: Colors.red)),
                       ),
                   ],
                 ),
@@ -222,7 +220,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // Feature box widget with icon
   Widget _featureBox(String title, String iconPath) {
     return Container(
       width: 100,
@@ -230,34 +227,19 @@ class _LoginScreenState extends State<LoginScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 6,
-            offset: Offset(0, 3),
-          ),
-        ],
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Image.asset(iconPath, height: 32),
           const SizedBox(height: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF4B3BFF),
-              fontSize: 14,
-            ),
-            textAlign: TextAlign.center,
-          ),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4B3BFF), fontSize: 14)),
         ],
       ),
     );
   }
 
-  // Role selection button widget with icon
   Widget _roleButton(String role, String iconPath) {
     bool isSelected = _selectedRole == role;
     return Expanded(
@@ -265,11 +247,7 @@ class _LoginScreenState extends State<LoginScreen> {
         onTap: () {
           setState(() {
             _selectedRole = role;
-            if (role == 'Lecturer') {
-              _emailController.text = 'lecturer@unimas.my';
-            } else {
-              _emailController.clear();
-            }
+            _emailController.text = role == 'Lecturer' ? 'lecturer@unimas.my' : '';
           });
         },
         child: Container(
@@ -286,10 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 4),
               Text(
                 role,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : const Color(0xFF9C8AF1),
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(color: isSelected ? Colors.white : const Color(0xFF9C8AF1), fontWeight: FontWeight.bold),
               ),
             ],
           ),

@@ -1,42 +1,13 @@
 import 'package:flutter/material.dart';
-
-// 1. Data Models (Equivalent to your interfaces)
-class LearningMaterial {
-  final String id;
-  final String title;
-  final String category;
-  final int chapters;
-  final String size;
-
-  LearningMaterial({
-    required this.id,
-    required this.title,
-    required this.category,
-    required this.chapters,
-    required this.size,
-  });
-}
-
-// Helper class to store color themes
-class CategoryColorInfo {
-  final List<Color> gradientColors;
-  final List<Color> bgColors;
-
-  CategoryColorInfo({required this.gradientColors, required this.bgColors});
-}
+import 'models.dart';
 
 class LearningMaterialsPage extends StatelessWidget {
   final List<LearningMaterial> materials;
-  final VoidCallback onBack;
+  final User user;
+  final VoidCallback? onBack;
+  final VoidCallback? onLogout;
 
-  LearningMaterialsPage({
-    super.key,
-    required this.materials,
-    required this.onBack,
-  });
-
-  // 2. Static Data & Configuration
-  final Map<String, String> categoryIcons = {
+  static const categoryIcons = {
     'Mathematics': '📐',
     'Computer Science': '💻',
     'Physics': '⚛️',
@@ -45,74 +16,45 @@ class LearningMaterialsPage extends StatelessWidget {
     'English': '📚',
   };
 
-  final Map<String, CategoryColorInfo> categoryColors = {
-    'Mathematics': CategoryColorInfo(
-      gradientColors: [Colors.blue.shade500, Colors.blue.shade600],
-      bgColors: [Colors.blue.shade50, Colors.blue.shade100],
-    ),
-    'Computer Science': CategoryColorInfo(
-      gradientColors: [Colors.purple.shade500, Colors.purple.shade600],
-      bgColors: [Colors.purple.shade50, Colors.purple.shade100],
-    ),
-    'Physics': CategoryColorInfo(
-      gradientColors: [Colors.green.shade500, Colors.green.shade600],
-      bgColors: [Colors.green.shade50, Colors.green.shade100],
-    ),
-    'Chemistry': CategoryColorInfo(
-      gradientColors: [Colors.orange.shade500, Colors.orange.shade600],
-      bgColors: [Colors.orange.shade50, Colors.orange.shade100],
-    ),
-    'Biology': CategoryColorInfo(
-      gradientColors: [Colors.pink.shade500, Colors.pink.shade600],
-      bgColors: [Colors.pink.shade50, Colors.pink.shade100],
-    ),
-    'English': CategoryColorInfo(
-      gradientColors: [Colors.indigo.shade500, Colors.indigo.shade600],
-      bgColors: [Colors.indigo.shade50, Colors.indigo.shade100],
-    ),
+  static const categoryColors = {
+    'Mathematics': {'color': Colors.blue, 'bgColor': Color(0xFFEFF6FF)},
+    'Computer Science': {'color': Colors.purple, 'bgColor': Color(0xFFF5F3FF)},
+    'Physics': {'color': Colors.green, 'bgColor': Color(0xFFF0FDF4)},
+    'Chemistry': {'color': Colors.orange, 'bgColor': Color(0xFFFFF7ED)},
+    'Biology': {'color': Colors.pink, 'bgColor': Color(0xFFFDF2F8)},
+    'English': {'color': Colors.indigo, 'bgColor': Color(0xFFEEF2FF)},
   };
 
-  final List<Map<String, String>> videoResources = [
-    {
-      'title': 'Introduction to Calculus',
-      'duration': '45:30',
-      'views': '12.5K',
-    },
-    {
-      'title': 'Data Structures Explained',
-      'duration': '52:15',
-      'views': '18.2K',
-    },
-    {'title': 'Physics Problem Solving', 'duration': '38:45', 'views': '9.8K'},
-    {'title': 'Chemistry Lab Techniques', 'duration': '41:20', 'views': '7.3K'},
+  final List<VideoResource> videoResources = [
+    VideoResource(title: 'Introduction to Calculus', duration: '45:30', views: '12.5K'),
+    VideoResource(title: 'Data Structures Explained', duration: '52:15', views: '18.2K'),
+    VideoResource(title: 'Physics Problem Solving', duration: '38:45', views: '9.8K'),
+    VideoResource(title: 'Chemistry Lab Techniques', duration: '41:20', views: '7.3K'),
   ];
 
-  final List<Map<String, dynamic>> audioLectures = [
-    {
-      'title': 'Mathematics Podcast Series',
-      'episodes': 24,
-      'duration': '8h 30m',
-    },
-    {'title': 'CS Career Tips', 'episodes': 18, 'duration': '6h 15m'},
-    {
-      'title': 'Science Explained Simply',
-      'episodes': 32,
-      'duration': '12h 45m',
-    },
+  final List<AudioLecture> audioLectures = [
+    AudioLecture(title: 'Mathematics Podcast Series', episodes: 24, duration: '8h 30m'),
+    AudioLecture(title: 'CS Career Tips', episodes: 18, duration: '6h 15m'),
+    AudioLecture(title: 'Science Explained Simply', episodes: 32, duration: '12h 45m'),
   ];
 
-  void handleDownload(BuildContext context, String materialName) {
+  LearningMaterialsPage({
+    required this.materials,
+    required this.user,
+    this.onBack,
+    this.onLogout,
+  });
+
+  void _handleDownload(BuildContext context, String materialName) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Download"),
-        content: Text(
-          "Downloading: $materialName\n\nIn a real app, this would download the PDF file.",
-        ),
+      builder: (context) => AlertDialog(
+        title: Text('Download'),
+        content: Text('Downloading: $materialName\n\nIn a real app, this would download the PDF file to your device.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("OK"),
+            onPressed: () => Navigator.pop(context),
+            child: Text('OK'),
           ),
         ],
       ),
@@ -121,313 +63,516 @@ class LearningMaterialsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Group materials logic
+    // Group materials by category
     final groupedMaterials = <String, List<LearningMaterial>>{};
-    for (var material in materials) {
-      if (!groupedMaterials.containsKey(material.category)) {
-        groupedMaterials[material.category] = [];
-      }
+    for (final material in materials) {
+      groupedMaterials.putIfAbsent(material.category, () => []);
       groupedMaterials[material.category]!.add(material);
     }
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Color(0xFF2563EB),
+        elevation: 0,
+        leading: onBack != null
+            ? IconButton(
+          icon: Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: onBack,
+        )
+            : null,
+        title: Text(
+          'Learning Materials',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        actions: [
+          if (onLogout != null)
+            IconButton(
+              icon: Icon(Icons.logout, color: Colors.white),
+              onPressed: onLogout,
+              tooltip: 'Logout',
+            ),
+        ],
+      ),
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // --- Header ---
+            // Welcome Header
             Container(
-              padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Colors.blue.shade600, Colors.purple.shade600],
-                ),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(24),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        // Back Button
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: IconButton(
-                            icon: const Icon(
-                              Icons.arrow_back,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            onPressed: onBack,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        const Text(
-                          "Learning Materials",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      "Download study materials and access multimedia resources",
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.9),
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
+                  colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
                 ),
               ),
-            ),
-
-            // --- Content ---
-            Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // --- Study Notes Section ---
-                  const Text(
-                    "Study Notes & PDFs",
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
-
-                  ...groupedMaterials.entries.map((entry) {
-                    final category = entry.key;
-                    final mats = entry.value;
-                    final colorInfo =
-                        categoryColors[category] ??
-                        categoryColors['Mathematics']!;
-                    final icon = categoryIcons[category] ?? '📚';
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            blurRadius: 4,
+                  Row(
+                    children: [
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Icon(Icons.person, color: Colors.white, size: 30),
+                      ),
+                      SizedBox(width: 16),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Welcome,',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.9),
+                              fontSize: 16,
+                            ),
+                          ),
+                          Text(
+                            user.name.isNotEmpty ? user.name : 'Student',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            user.role,
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.8),
+                              fontSize: 14,
+                            ),
                           ),
                         ],
                       ),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: colorInfo.gradientColors,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  icon,
-                                  style: const TextStyle(fontSize: 24),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    category,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  Text(
-                                    "${mats.length} documents",
-                                    style: TextStyle(color: Colors.grey[600]),
-                                  ),
-                                ],
+                    ],
+                  ),
+                  SizedBox(height: 16),
+                  Text(
+                    'Access all your study materials and multimedia resources',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.9),
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Content (keep all existing content from previous version)
+            Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Study Notes Section
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Study Notes & PDFs',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[900],
+                        ),
+                      ),
+                      SizedBox(height: 16),
+                      ...groupedMaterials.entries.map((entry) {
+                        final category = entry.key;
+                        final mats = entry.value;
+                        final colors = categoryColors[category] ?? categoryColors['Mathematics']!;
+                        final icon = categoryIcons[category] ?? '📚';
+
+                        return Container(
+                          margin: EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.05),
+                                blurRadius: 5,
+                                spreadRadius: 1,
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
-                          ...mats.map(
-                            (item) => Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: colorInfo.bgColors,
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
+                          padding: EdgeInsets.all(20),
+                          child: Column(
+                            children: [
+                              Row(
                                 children: [
                                   Container(
-                                    width: 40,
-                                    height: 40,
+                                    width: 48,
+                                    height: 48,
                                     decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
+                                      gradient: LinearGradient(
+                                        colors: [colors['color']!, colors['color']!.withOpacity(0.8)],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
-                                    child: const Icon(
-                                      Icons.description,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          item.title,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        Text(
-                                          "${item.chapters} chapters • ${item.size}",
-                                          style: TextStyle(
-                                            color: Colors.grey[600],
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ],
+                                    child: Center(
+                                      child: Text(
+                                        icon,
+                                        style: TextStyle(fontSize: 24),
+                                      ),
                                     ),
                                   ),
-                                  IconButton(
-                                    onPressed: () =>
-                                        handleDownload(context, item.title),
-                                    icon: const Icon(
-                                      Icons.download,
-                                      color: Colors.grey,
-                                    ),
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                    ),
+                                  SizedBox(width: 12),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        category,
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.grey[900],
+                                        ),
+                                      ),
+                                      Text(
+                                        '${mats.length} documents',
+                                        style: TextStyle(
+                                          color: Colors.grey[600],
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
+                              SizedBox(height: 16),
+                              ...mats.map((item) {
+                                return Container(
+                                  margin: EdgeInsets.only(bottom: 8),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [colors['bgColor']!, colors['bgColor']!.withOpacity(0.8)],
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  padding: EdgeInsets.all(16),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Icon(Icons.description, color: Colors.grey[600]),
+                                      ),
+                                      SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.title,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.grey[900],
+                                              ),
+                                            ),
+                                            Text(
+                                              '${item.chapters} chapters • ${item.size}',
+                                              style: TextStyle(
+                                                color: Colors.grey[600],
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: () => _handleDownload(context, item.title),
+                                        child: Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Icon(Icons.download, color: Colors.grey[600]),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ],
+                  ),
+
+                  SizedBox(height: 24),
+
+                  // Video Resources
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Video Lectures',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[900],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {},
+                            child: Row(
+                              children: [
+                                Text(
+                                  'View All',
+                                  style: TextStyle(color: Color(0xFF2563EB)),
+                                ),
+                                Icon(Icons.chevron_right, size: 16, color: Color(0xFF2563EB)),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                    );
-                  }),
-
-                  const SizedBox(height: 24),
-
-                  // --- Video Resources ---
-                  _buildSectionHeader("Video Lectures"),
-                  const SizedBox(height: 16),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: videoResources
-                          .map(
-                            (video) => _buildResourceItem(
-                              icon: Icons.play_circle_fill,
-                              iconGradient: [
-                                Colors.red.shade500,
-                                Colors.pink.shade500,
-                              ],
-                              bgGradient: [
-                                Colors.red.shade50,
-                                Colors.pink.shade50,
-                              ],
-                              title: video['title']!,
-                              subtitle:
-                                  "${video['duration']} • ${video['views']} views",
+                      SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.05),
+                              blurRadius: 5,
+                              spreadRadius: 1,
                             ),
-                          )
-                          .toList(),
-                    ),
+                          ],
+                        ),
+                        padding: EdgeInsets.all(20),
+                        child: Column(
+                          children: videoResources.map((video) {
+                            return Container(
+                              margin: EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [Color(0xFFFEE2E2), Color(0xFFFCE7F3)],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () {},
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 64,
+                                          height: 64,
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: [Color(0xFFEF4444), Color(0xFFEC4899)],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            ),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: Icon(Icons.videocam, color: Colors.white, size: 32),
+                                        ),
+                                        SizedBox(width: 16),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                video.title,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.grey[900],
+                                                ),
+                                              ),
+                                              SizedBox(height: 4),
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    video.duration,
+                                                    style: TextStyle(color: Colors.grey[600]),
+                                                  ),
+                                                  Text(' • ', style: TextStyle(color: Colors.grey[600])),
+                                                  Text(
+                                                    '${video.views} views',
+                                                    style: TextStyle(color: Colors.grey[600]),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(Icons.chevron_right, color: Colors.grey[400]),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
                   ),
 
-                  const SizedBox(height: 24),
+                  SizedBox(height: 24),
 
-                  // --- Audio Lectures ---
-                  _buildSectionHeader("Audio Lectures"),
-                  const SizedBox(height: 16),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: audioLectures
-                          .map(
-                            (audio) => _buildResourceItem(
-                              icon: Icons.headphones,
-                              iconGradient: [
-                                Colors.purple.shade500,
-                                Colors.blue.shade500,
-                              ],
-                              bgGradient: [
-                                Colors.purple.shade50,
-                                Colors.blue.shade50,
-                              ],
-                              title: audio['title']!,
-                              subtitle:
-                                  "${audio['episodes']} episodes • ${audio['duration']}",
+                  // Audio Lectures
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Audio Lectures',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[900],
                             ),
-                          )
-                          .toList(),
-                    ),
+                          ),
+                          TextButton(
+                            onPressed: () {},
+                            child: Row(
+                              children: [
+                                Text(
+                                  'View All',
+                                  style: TextStyle(color: Color(0xFF2563EB)),
+                                ),
+                                Icon(Icons.chevron_right, size: 16, color: Color(0xFF2563EB)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.05),
+                              blurRadius: 5,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                        padding: EdgeInsets.all(20),
+                        child: Column(
+                          children: audioLectures.map((audio) {
+                            return Container(
+                              margin: EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [Color(0xFFFAF5FF), Color(0xFFEFF6FF)],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () {},
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 64,
+                                          height: 64,
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: [Color(0xFF8B5CF6), Color(0xFF3B82F6)],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            ),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: Icon(Icons.headphones, color: Colors.white, size: 32),
+                                        ),
+                                        SizedBox(width: 16),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                audio.title,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.grey[900],
+                                                ),
+                                              ),
+                                              SizedBox(height: 4),
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    '${audio.episodes} episodes',
+                                                    style: TextStyle(color: Colors.grey[600]),
+                                                  ),
+                                                  Text(' • ', style: TextStyle(color: Colors.grey[600])),
+                                                  Text(
+                                                    audio.duration,
+                                                    style: TextStyle(color: Colors.grey[600]),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(Icons.chevron_right, color: Colors.grey[400]),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
                   ),
 
-                  const SizedBox(height: 24),
+                  SizedBox(height: 24),
 
-                  // --- Study Tips ---
+                  // Study Tips
                   Container(
-                    padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Colors.yellow.shade50, Colors.orange.shade50],
+                        colors: [Color(0xFFFEFCE8), Color(0xFFFFF7ED)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
                       ),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(20),
                     ),
+                    padding: EdgeInsets.all(20),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -436,47 +581,51 @@ class LearningMaterialsPage extends StatelessWidget {
                           height: 40,
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
+                              colors: [Color(0xFFEAB308), Color(0xFFF97316)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
-                              colors: [
-                                Colors.yellow.shade500,
-                                Colors.orange.shade500,
-                              ],
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(
-                            Icons.menu_book,
-                            color: Colors.white,
-                            size: 20,
-                          ),
+                          child: Icon(Icons.menu_book, color: Colors.white, size: 20),
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                "Study Tips",
+                              Text(
+                                'Study Tips',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 16,
+                                  color: Colors.grey[900],
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              ...[
-                                "Download materials for offline access",
-                                "Review videos before attempting quizzes",
-                                "Take notes while listening to audio lectures",
-                                "Practice regularly with adaptive quizzes",
-                              ].map(
-                                (tip) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text(
-                                    "• $tip",
-                                    style: TextStyle(color: Colors.grey[600]),
+                              SizedBox(height: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: EdgeInsets.only(bottom: 4),
+                                    child: Text('• Download materials for offline access',
+                                        style: TextStyle(color: Colors.grey[600])),
                                   ),
-                                ),
+                                  Padding(
+                                    padding: EdgeInsets.only(bottom: 4),
+                                    child: Text('• Review videos before attempting quizzes',
+                                        style: TextStyle(color: Colors.grey[600])),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.only(bottom: 4),
+                                    child: Text('• Take notes while listening to audio lectures',
+                                        style: TextStyle(color: Colors.grey[600])),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.only(bottom: 4),
+                                    child: Text('• Practice regularly with adaptive quizzes',
+                                        style: TextStyle(color: Colors.grey[600])),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -485,45 +634,59 @@ class LearningMaterialsPage extends StatelessWidget {
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  SizedBox(height: 24),
 
-                  // --- Storage Info ---
+                  // Storage Info
                   Container(
-                    padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withOpacity(0.05),
-                          blurRadius: 4,
+                          blurRadius: 5,
+                          spreadRadius: 1,
                         ),
                       ],
                     ),
+                    padding: EdgeInsets.all(20),
                     child: Column(
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              "Downloaded Materials",
-                              style: TextStyle(fontWeight: FontWeight.w600),
+                            Text(
+                              'Downloaded Materials',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey[900],
+                              ),
                             ),
                             Text(
-                              "8.6 / 50 GB",
+                              '8.6 / 50 GB',
                               style: TextStyle(color: Colors.grey[600]),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: LinearProgressIndicator(
-                            value: 0.172, // 17.2%
-                            minHeight: 12,
-                            backgroundColor: Colors.grey[200],
-                            color: Colors
-                                .blue, // Simple color, or wrap in ShaderMask for gradient
+                        SizedBox(height: 12),
+                        Container(
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: Colors.grey[200],
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: FractionallySizedBox(
+                            widthFactor: 0.172,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -534,77 +697,6 @@ class LearningMaterialsPage extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  // Helper Widgets
-  Widget _buildSectionHeader(String title) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        TextButton.icon(
-          onPressed: () {},
-          icon: const Icon(Icons.chevron_right, size: 16),
-          label: const Text("View All"),
-          iconAlignment: IconAlignment.end, // Puts icon on right side
-        ),
-      ],
-    );
-  }
-
-  Widget _buildResourceItem({
-    required IconData icon,
-    required List<Color> iconGradient,
-    required List<Color> bgGradient,
-    required String title,
-    required String subtitle,
-  }) {
-    return Container(
-      margin: const EdgeInsets.all(12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: bgGradient),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: iconGradient,
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: Colors.white, size: 32),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_right, color: Colors.grey[400]),
-        ],
       ),
     );
   }

@@ -1,10 +1,28 @@
 import 'package:flutter/material.dart';
 
 class ProfileHeader extends StatelessWidget {
-  const ProfileHeader({super.key});
+  final String userName;
+  final String userEmail;
+  final String userRole;
+  final int userLevel;
+  final int userPoints;
+  final int pointsToNextLevel;
+
+  const ProfileHeader({
+    super.key,
+    required this.userName,
+    required this.userEmail,
+    required this.userRole,
+    required this.userLevel,
+    required this.userPoints,
+    this.pointsToNextLevel = 50,
+  });
 
   @override
   Widget build(BuildContext context) {
+    // Get the first letter for the avatar
+    final avatarLetter = userName.isNotEmpty ? userName[0].toUpperCase() : 'U';
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -25,12 +43,12 @@ class ProfileHeader extends StatelessWidget {
           /// Top row: avatar + info
           Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 28,
                 backgroundColor: Colors.white,
                 child: Text(
-                  'A',
-                  style: TextStyle(
+                  avatarLetter,
+                  style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF3B82F6),
@@ -40,25 +58,25 @@ class ProfileHeader extends StatelessWidget {
               const SizedBox(width: 16),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
-                    'Alex Chen',
-                    style: TextStyle(
+                    userName,
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
-                    'sdwsd@siswa.unimas.my',
-                    style: TextStyle(
+                    userEmail,
+                    style: const TextStyle(
                       fontSize: 13,
                       color: Colors.white70,
                     ),
                   ),
-                  SizedBox(height: 6),
-                  _RoleChip(),
+                  const SizedBox(height: 6),
+                  RoleChip(role: userRole),
                 ],
               ),
             ],
@@ -68,30 +86,30 @@ class ProfileHeader extends StatelessWidget {
 
           /// Level & points row
           Row(
-            children: const [
-              Icon(Icons.flash_on, color: Colors.yellow, size: 18),
-              SizedBox(width: 6),
+            children: [
+              const Icon(Icons.flash_on, color: Colors.yellow, size: 18),
+              const SizedBox(width: 6),
               Text(
-                'Level 12',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                'Level $userLevel',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
-              SizedBox(width: 16),
-              Icon(Icons.star, color: Colors.yellow, size: 18),
-              SizedBox(width: 6),
+              const SizedBox(width: 16),
+              const Icon(Icons.star, color: Colors.yellow, size: 18),
+              const SizedBox(width: 6),
               Text(
-                '2450 pts',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                '$userPoints pts',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ],
           ),
 
           const SizedBox(height: 12),
 
-          /// Progress bar
+          /// Progress bar (calculate based on points)
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
-              value: 0.75, // 50 pts away from next level
+              value: _calculateProgressValue(),
               minHeight: 8,
               backgroundColor: Colors.white24,
               valueColor: const AlwaysStoppedAnimation<Color>(Colors.yellow),
@@ -100,9 +118,9 @@ class ProfileHeader extends StatelessWidget {
 
           const SizedBox(height: 6),
 
-          const Text(
-            '50 pts to level 13',
-            style: TextStyle(
+          Text(
+            '$pointsToNextLevel pts to level ${userLevel + 1}',
+            style: const TextStyle(
               fontSize: 12,
               color: Colors.white70,
             ),
@@ -111,10 +129,20 @@ class ProfileHeader extends StatelessWidget {
       ),
     );
   }
+
+  // Calculate progress value (0.0 to 1.0)
+  double _calculateProgressValue() {
+    // Simple calculation: assuming each level needs 200 points
+    const pointsPerLevel = 200;
+    final currentLevelPoints = userPoints % pointsPerLevel;
+    return currentLevelPoints / pointsPerLevel;
+  }
 }
 
-class _RoleChip extends StatelessWidget {
-  const _RoleChip();
+class RoleChip extends StatelessWidget {
+  final String role;
+
+  const RoleChip({super.key, required this.role});
 
   @override
   Widget build(BuildContext context) {
@@ -124,9 +152,9 @@ class _RoleChip extends StatelessWidget {
         color: Colors.white.withOpacity(0.2),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Text(
-        'Student',
-        style: TextStyle(
+      child: Text(
+        role,
+        style: const TextStyle(
           fontSize: 12,
           color: Colors.white,
           fontWeight: FontWeight.w600,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'auth_service.dart';
 import 'register_screen.dart';
 import 'package:se_lab_project/HomeScreen/home_screen_student.dart';
-import 'lecturer_main.dart'; // Changed from home_screen_lecturer.dart
+import 'package:se_lab_project/HomeScreen/lecturer_dashboard.dart'; // Import LecturerDashboard directly
 import '../learning_materials/models.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -39,22 +39,65 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       final email = _fullEmail;
-      final firebaseUser = await _authService.signInWithEmailAndPassword(
+
+      // Use the new signInWithEmailAndPassword that returns complete data
+      final loginResult = await _authService.signInWithEmailAndPassword(
         email,
         _passwordController.text.trim(),
       );
 
+      final firebaseUser = loginResult['user'];
+      final role = loginResult['role']; // 'lecturer' or 'student'
+      final lecturerData = loginResult['lecturer'];
+      final studentData = loginResult['student'];
+
       if (firebaseUser != null) {
-        // SUCCESS! Now navigate to the appropriate dashboard
+        // Call the callback if provided
+        widget.onLoginSuccess(email, _passwordController.text.trim());
+
+        // SUCCESS! Now navigate to the appropriate dashboard with complete data
         if (_selectedRole == 'Lecturer') {
+          // Extract data from lecturerData or use defaults
+          final name = lecturerData?['name'] ?? _usernameController.text.trim().isEmpty
+              ? 'Lecturer'
+              : _usernameController.text.trim();
+          final department = lecturerData?['department'] ?? 'Computer Science';
+          final materialsCount = lecturerData?['materialsCount'] ?? 0;
+          final questionsCount = lecturerData?['questionsCount'] ?? 0;
+          final studentsCount = lecturerData?['studentsCount'] ?? 0;
+          final formattedJoinDate = lecturerData?['formattedJoinDate'] ?? 'November 2025';
+
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (context) => LecturerMain(
-                userEmail: email,
-                username: _usernameController.text.trim().isEmpty
-                    ? 'Lecturer'
-                    : _usernameController.text.trim(),
+              builder: (context) => LecturerDashboard(
+                user: User(
+                  name: name,
+                  email: email,
+                  role: 'Lecturer',
+                ),
+                materialsCount: materialsCount,
+                questionsCount: questionsCount,
+                studentsCount: studentsCount,
+                lecturerData: lecturerData, // Pass the entire lecturer data
+                onNavigate: (route) {
+                  // Handle navigation within dashboard
+                  // You'll need to implement this based on your app's navigation
+                  print('Navigate to: $route');
+                },
+                onLogout: () {
+                  // Handle logout
+                  _authService.signOut();
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => LoginScreen(
+                        onLoginSuccess: (email, password) {},
+                      ),
+                    ),
+                        (route) => false,
+                  );
+                },
               ),
             ),
           );
@@ -65,6 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
             MaterialPageRoute(
               builder: (context) => HomeScreenStudent(
                 userEmail: email,
+                studentData: studentData, // Pass student data
               ),
             ),
           );
@@ -75,14 +119,55 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     } catch (e) {
+      String errorMessage = 'Error: ${e.toString()}';
+
+      // More user-friendly error messages
+      if (e.toString().contains('wrong-password')) {
+        errorMessage = 'Incorrect password. Please try again.';
+      } else if (e.toString().contains('user-not-found')) {
+        errorMessage = 'No account found with this email. Please sign up first.';
+      } else if (e.toString().contains('too-many-requests')) {
+        errorMessage = 'Too many failed attempts. Please try again later.';
+      } else if (e.toString().contains('network-request-failed')) {
+        errorMessage = 'Network error. Please check your internet connection.';
+      }
+
       setState(() {
-        _error = 'Error: ${e.toString()}';
+        _error = errorMessage;
       });
     } finally {
       setState(() {
         _isLoading = false;
       });
     }
+  }
+
+  // Validate login form
+  bool _validateForm() {
+    if (_usernameController.text.trim().isEmpty) {
+      setState(() {
+        _error = 'Please enter your username';
+      });
+      return false;
+    }
+
+    if (_passwordController.text.isEmpty) {
+      setState(() {
+        _error = 'Please enter your password';
+      });
+      return false;
+    }
+
+    return true;
+  }
+
+  Future<void> _handleLogin() async {
+    if (!_validateForm()) return;
+
+    // Hide keyboard
+    FocusScope.of(context).unfocus();
+
+    await _login();
   }
 
   @override
@@ -174,6 +259,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                 border: InputBorder.none,
                                 contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
                               ),
+                              onChanged: (_) {
+                                if (_error.isNotEmpty) {
+                                  setState(() {
+                                    _error = '';
+                                  });
+                                }
+                              },
                             ),
                           ),
                           Container(
@@ -215,11 +307,22 @@ class _LoginScreenState extends State<LoginScreen> {
                         suffixIcon: SizedBox(
                           width: 80,
                           child: TextButton(
-                            onPressed: () {},
+                            onPressed: () {
+                              // TODO: Implement forgot password
+                              _showForgotPasswordDialog(context);
+                            },
                             child: const Text("Forgot?", style: TextStyle(fontSize: 12)),
                           ),
                         ),
                       ),
+                      onChanged: (_) {
+                        if (_error.isNotEmpty) {
+                          setState(() {
+                            _error = '';
+                          });
+                        }
+                      },
+                      onSubmitted: (_) => _handleLogin(),
                     ),
                     const SizedBox(height: 20),
 
@@ -227,17 +330,25 @@ class _LoginScreenState extends State<LoginScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: _login,
+                        onPressed: _isLoading ? null : _handleLogin,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF9C8AF1),
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          disabledBackgroundColor: const Color(0xFF9C8AF1).withOpacity(0.5),
                         ),
                         child: _isLoading
-                            ? const CircularProgressIndicator(color: Colors.white)
+                            ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
                             : Text(
                           "Sign In as $_selectedRole",
-                          style: const TextStyle(fontSize: 16),
+                          style: const TextStyle(fontSize: 16, color: Colors.white),
                         ),
                       ),
                     ),
@@ -249,7 +360,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         const Text("Don't have an account? "),
                         GestureDetector(
-                          onTap: () {
+                          onTap: _isLoading
+                              ? null
+                              : () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -257,9 +370,14 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             );
                           },
-                          child: const Text(
+                          child: Text(
                             "Sign Up",
-                            style: TextStyle(color: Color(0xFF4B3BFF), fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: _isLoading
+                                  ? Colors.grey
+                                  : const Color(0xFF4B3BFF),
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         )
                       ],
@@ -267,8 +385,28 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 20),
 
                     if (_error.isNotEmpty)
-                      Center(
-                        child: Text(_error, style: const TextStyle(color: Colors.red)),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red[50],
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.red[100]!),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _error,
+                                style: const TextStyle(color: Colors.red, fontSize: 14),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
@@ -294,7 +432,15 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Image.asset(iconPath, height: 32),
           const SizedBox(height: 8),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4B3BFF), fontSize: 14)),
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF4B3BFF),
+              fontSize: 14,
+            ),
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
@@ -305,9 +451,12 @@ class _LoginScreenState extends State<LoginScreen> {
     return Expanded(
       child: GestureDetector(
         onTap: () {
+          if (_isLoading) return;
+
           setState(() {
             _selectedRole = role;
             _usernameController.text = '';
+            _error = '';
           });
         },
         child: Container(
@@ -315,20 +464,69 @@ class _LoginScreenState extends State<LoginScreen> {
           decoration: BoxDecoration(
             color: isSelected ? const Color(0xFF9C8AF1) : Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF9C8AF1)),
+            border: Border.all(
+              color: isSelected ? const Color(0xFF9C8AF1) : Colors.grey[300]!,
+              width: isSelected ? 2 : 1,
+            ),
+            boxShadow: isSelected
+                ? [
+              BoxShadow(
+                color: const Color(0xFF9C8AF1).withOpacity(0.3),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ]
+                : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Image.asset(iconPath, height: 28),
+              Image.asset(
+                iconPath,
+                height: 28,
+                color: isSelected ? Colors.white : const Color(0xFF9C8AF1),
+              ),
               const SizedBox(height: 4),
               Text(
                 role,
-                style: TextStyle(color: isSelected ? Colors.white : const Color(0xFF9C8AF1), fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: isSelected ? Colors.white : const Color(0xFF9C8AF1),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _showForgotPasswordDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Forgot Password'),
+        content: const Text('Enter your email to receive a password reset link:'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // TODO: Implement password reset
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Password reset feature coming soon!'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+            child: const Text('Send Link'),
+          ),
+        ],
       ),
     );
   }

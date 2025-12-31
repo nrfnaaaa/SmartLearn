@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:se_lab_project/profile/lecturer_profile_screen.dart';
 import '../learning_materials/models.dart';
 
 class LecturerDashboard extends StatelessWidget {
@@ -6,6 +7,7 @@ class LecturerDashboard extends StatelessWidget {
   final int materialsCount;
   final int questionsCount;
   final int studentsCount;
+  final Map<String, dynamic>? lecturerData;
   final Function(String) onNavigate;
   final VoidCallback onLogout;
 
@@ -15,12 +17,21 @@ class LecturerDashboard extends StatelessWidget {
     required this.materialsCount,
     required this.questionsCount,
     required this.studentsCount,
+    this.lecturerData,
     required this.onNavigate,
     required this.onLogout,
   });
 
   @override
   Widget build(BuildContext context) {
+    // Use lecturerData if available, otherwise use constructor values
+    final actualMaterialsCount = lecturerData?['materialsCount'] ?? materialsCount;
+    final actualQuestionsCount = lecturerData?['questionsCount'] ?? questionsCount;
+    final actualStudentsCount = lecturerData?['studentsCount'] ?? studentsCount;
+    final department = lecturerData?['department'] ?? 'Computer Science';
+    final joinDate = lecturerData?['formattedJoinDate'] ?? 'November 2025';
+    final totalDownloads = lecturerData?['totalDownloads'] ?? 1234;
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -41,7 +52,7 @@ class LecturerDashboard extends StatelessWidget {
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      bottomNavigationBar: _buildBottomNavigation(context),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -93,7 +104,7 @@ class LecturerDashboard extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              user.role,
+                              '${user.role} • $department',
                               style: TextStyle(
                                 color: Colors.white.withAlpha(204),
                                 fontSize: 14,
@@ -102,7 +113,15 @@ class LecturerDashboard extends StatelessWidget {
                           ],
                         ),
                         GestureDetector(
-                          onTap: () => onNavigate('profile'),
+                          onTap: () => _navigateToProfile(
+                            context,
+                            department: department,
+                            joinDate: joinDate,
+                            materialsCount: actualMaterialsCount,
+                            questionsCount: actualQuestionsCount,
+                            studentsCount: actualStudentsCount,
+                            totalDownloads: totalDownloads,
+                          ),
                           child: Container(
                             width: 48,
                             height: 48,
@@ -123,7 +142,7 @@ class LecturerDashboard extends StatelessWidget {
                           child: _buildStatCard(
                             icon: Icons.people,
                             label: 'Students',
-                            value: studentsCount.toString(),
+                            value: actualStudentsCount.toString(),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -133,7 +152,7 @@ class LecturerDashboard extends StatelessWidget {
                             child: _buildStatCard(
                               icon: Icons.description,
                               label: 'Materials',
-                              value: materialsCount.toString(),
+                              value: actualMaterialsCount.toString(),
                             ),
                           ),
                         ),
@@ -142,7 +161,7 @@ class LecturerDashboard extends StatelessWidget {
                           child: _buildStatCard(
                             icon: Icons.quiz,
                             label: 'Questions',
-                            value: questionsCount.toString(),
+                            value: actualQuestionsCount.toString(),
                           ),
                         ),
                       ],
@@ -327,7 +346,7 @@ class LecturerDashboard extends StatelessWidget {
                               ),
                               _buildPerformanceCard(
                                 title: 'Material Downloads',
-                                value: '234',
+                                value: '$totalDownloads',
                                 subtitle: 'Total this month',
                                 bgColor: const Color(0xFFFFF7ED),
                                 valueColor: const Color(0xFFEA580C),
@@ -401,6 +420,32 @@ class LecturerDashboard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _navigateToProfile(
+      BuildContext context, {
+        required String department,
+        required String joinDate,
+        required int materialsCount,
+        required int questionsCount,
+        required int studentsCount,
+        required int totalDownloads,
+      }) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LecturerProfileScreen(
+          userName: user.name,
+          userEmail: user.email,
+          department: department,
+          joinDate: joinDate,
+          materialsCount: materialsCount,
+          questionsCount: questionsCount,
+          studentsCount: studentsCount,
+          totalDownloads: totalDownloads,
         ),
       ),
     );
@@ -637,7 +682,7 @@ class LecturerDashboard extends StatelessWidget {
     );
   }
 
-  Widget _buildBottomNavigation() {
+  Widget _buildBottomNavigation(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -673,7 +718,15 @@ class LecturerDashboard extends StatelessWidget {
           _buildNavItem(
             icon: Icons.person,
             label: 'Profile',
-            onTap: () => onNavigate('profile'),
+            onTap: () => _navigateToProfile(
+              context,
+              department: lecturerData?['department'] ?? 'Computer Science',
+              joinDate: lecturerData?['formattedJoinDate'] ?? 'November 2025',
+              materialsCount: lecturerData?['materialsCount'] ?? materialsCount,
+              questionsCount: lecturerData?['questionsCount'] ?? questionsCount,
+              studentsCount: lecturerData?['studentsCount'] ?? studentsCount,
+              totalDownloads: lecturerData?['totalDownloads'] ?? 1234,
+            ),
           ),
         ],
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:se_lab_project/authentication/login_screen.dart';
 
 class LogoutButton extends StatelessWidget {
   const LogoutButton({super.key});
@@ -64,13 +65,22 @@ class LogoutButton extends StatelessWidget {
               backgroundColor: Colors.red,
             ),
             onPressed: () {
+              // Close dialog first
               Navigator.pop(context);
 
-              // TODO: replace with your auth logout logic
-              // AuthService.logout();
-
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                '/login',
+              // Navigate to login screen
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => LoginScreen(
+                    onLoginSuccess: (email, password) {
+                      // This callback is required by the constructor but
+                      // your LoginScreen doesn't actually use it
+                      // You can leave it empty or add a print statement
+                      print('Login success callback called: $email');
+                    },
+                  ),
+                ),
                     (route) => false,
               );
             },

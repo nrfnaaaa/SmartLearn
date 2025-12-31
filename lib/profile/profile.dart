@@ -8,7 +8,20 @@ import 'settings/settings_screen.dart';
 import 'widgets/logout_button.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  final String userName;
+  final String userEmail;
+  final String userRole;
+  final int userLevel;
+  final int userPoints;
+
+  const ProfileScreen({
+    super.key,
+    required this.userName,
+    required this.userEmail,
+    required this.userRole,
+    this.userLevel = 12,
+    this.userPoints = 2450,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +47,14 @@ class ProfileScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const ProfileHeader(),
+            ProfileHeader(
+              userName: userName,
+              userEmail: userEmail,
+              userRole: userRole,
+              userLevel: userLevel,
+              userPoints: userPoints,
+              pointsToNextLevel: 50,
+            ),
             const SizedBox(height: 32),
             const AchievementsSection(),
             const SizedBox(height: 32),

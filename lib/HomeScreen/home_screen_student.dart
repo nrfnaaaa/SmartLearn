@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:se_lab_project/learning_materials/student_learning_materials_page.dart';
+import 'package:se_lab_project/profile/profile.dart'; // Add this import
 import '../learning_materials/models.dart';
 
 class HomeScreenStudent extends StatefulWidget {
   final String userEmail;
+  final Map<String, dynamic>? studentData; // Add this
 
-  const HomeScreenStudent({Key? key, required this.userEmail}) : super(key: key);
+  const HomeScreenStudent({
+    Key? key,
+    required this.userEmail,
+    this.studentData,
+  }) : super(key: key);
 
   @override
   State<HomeScreenStudent> createState() => _HomeScreenState();
@@ -15,6 +21,42 @@ class _HomeScreenState extends State<HomeScreenStudent> {
   int _currentIndex = 0;
 
   String get username => widget.userEmail.split('@').first;
+
+  // ================= NAVIGATION METHODS =================
+  void _onBottomNavTapped(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+
+    // Handle navigation based on index
+    if (index == 1) { // Quiz
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Quiz - Coming Soon!')),
+      );
+    } else if (index == 2) { // Analytics
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Analytics - Coming Soon!')),
+      );
+    } else if (index == 3) { // Profile
+      _navigateToProfile();
+    }
+    // Index 0 (Home) doesn't need navigation - stays on current screen
+  }
+
+  void _navigateToProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProfileScreen(
+          userName: username, // from widget.userEmail.split('@').first
+          userEmail: widget.userEmail,
+          userRole: 'Student',
+          userLevel: 12, // You can store this in state management
+          userPoints: 2450, // You can store this in state management
+        ),
+      ),
+    );
+  }
 
   // ================= HEADER =================
   Widget buildHeaderSection() {
@@ -310,8 +352,6 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             role: 'Student',
           ),
           onBack: () => Navigator.pop(context),
-          // Add logout if needed
-          // onLogout: () { ... },
         ),
       ),
     );
@@ -408,7 +448,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     return Scaffold(
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (i) => setState(() => _currentIndex = i),
+        onTap: _onBottomNavTapped, // Updated to use new method
         type: BottomNavigationBarType.fixed,
         selectedItemColor: const Color(0xFF4B3BFF),
         items: const [
@@ -487,9 +527,8 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                         subtitle: 'Test your knowledge',
                         color: Colors.deepPurple,
                         onTap: () {
-                          // Handle quiz navigation
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Quiz - Coming Soon!')),
+                            const SnackBar(content: Text('Quiz - Coming Soon!')),
                           );
                         },
                       ),
@@ -500,9 +539,8 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                         subtitle: 'Personalized topics',
                         color: Colors.teal,
                         onTap: () {
-                          // Handle AI recommendations
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('AI Recommendations - Coming Soon!')),
+                            const SnackBar(content: Text('AI Recommendations - Coming Soon!')),
                           );
                         },
                       ),

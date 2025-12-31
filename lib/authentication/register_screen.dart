@@ -155,9 +155,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _featureBox("Secure", 'assets/images/shield.png'),
-                        _featureBox("Easy Setup", 'assets/images/setup.png'),
-                        _featureBox("Role-Based", 'assets/images/role.png'),
+                        _featureBox("Adaptive AI", 'assets/images/brain.png'),
+                        _featureBox("Smart Quizzes", 'assets/images/quiz.png'),
+                        _featureBox("Track Progress", 'assets/images/book.png'),
                       ],
                     ),
                   ],

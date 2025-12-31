@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'auth_service.dart';
 import 'register_screen.dart';
-import '../HomeScreen/home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+  final Function(String, String) onLoginSuccess;
+
+  const LoginScreen({Key? key, required this.onLoginSuccess}) : super(key: key);
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -12,12 +13,20 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
-  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController(); // Changed from _emailController
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isLoading = false;
   String _error = '';
   String _selectedRole = 'Student';
+
+  String get _fullEmail {
+    if (_selectedRole == 'Student') {
+      return '${_usernameController.text.trim()}@siswa.unimas.my';
+    } else {
+      return '${_usernameController.text.trim()}@unimas.my';
+    }
+  }
 
   Future<void> _login() async {
     setState(() {
@@ -26,20 +35,14 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
+      final email = _fullEmail;
       final user = await _authService.signInWithEmailAndPassword(
-        _emailController.text.trim(),
+        email,
         _passwordController.text.trim(),
       );
 
       if (user != null) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => HomeScreen(
-              userEmail: _emailController.text.trim(),
-            ),
-          ),
-        );
+        widget.onLoginSuccess(_selectedRole, email);
       } else {
         setState(() {
           _error = 'Login failed. Please check your credentials.';
@@ -127,18 +130,47 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Email
-                    TextField(
-                      controller: _emailController,
-                      decoration: InputDecoration(
-                        labelText: "Email",
-                        hintText: _selectedRole == 'Student'
-                            ? "your.email@student.unimas.my"
-                            : "lecturer@unimas.my",
-                        filled: true,
-                        fillColor: const Color(0xFFF5F5F5),
-                        border: const OutlineInputBorder(),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                    // Email Field with fixed domain
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F5F5),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Colors.grey[300]!),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _usernameController,
+                              decoration: InputDecoration(
+                                labelText: "Username",
+                                hintText: _selectedRole == 'Student' ? "student" : "lecturer",
+                                border: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                            color: Colors.grey[200],
+                            child: Text(
+                              _selectedRole == 'Student' ? '@siswa.unimas.my' : '@unimas.my',
+                              style: const TextStyle(
+                                color: Colors.black54,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Full email: $_fullEmail',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -165,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Sign In
+                    // Sign In Button
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
@@ -194,7 +226,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           onTap: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (context) => const RegisterScreen()),
+                              MaterialPageRoute(
+                                builder: (context) => const RegisterScreen(),
+                              ),
                             );
                           },
                           child: const Text(
@@ -247,7 +281,7 @@ class _LoginScreenState extends State<LoginScreen> {
         onTap: () {
           setState(() {
             _selectedRole = role;
-            _emailController.text = role == 'Lecturer' ? 'lecturer@unimas.my' : '';
+            _usernameController.text = ''; // Clear username when switching roles
           });
         },
         child: Container(

@@ -14,11 +14,18 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Auth Module Demo',
+      title: 'SmartLearn - Auth Test',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        primarySwatch: Colors.blue,
+        fontFamily: 'Inter',
+        useMaterial3: true,
       ),
-      home: const LoginScreen(),
+      home: LoginScreen(
+        onLoginSuccess: (role, email) {
+          // This is a test callback - in real app, AuthWrapper handles this
+          print('Login success callback: $role, $email');
+        },
+      ),
       debugShowCheckedModeBanner: false,
     );
   }

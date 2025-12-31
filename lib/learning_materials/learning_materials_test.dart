@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'login_screen.dart';
+import 'package:se_lab_project/authentication/login_screen.dart';
 import 'learning_materials_page.dart';
 import 'material_upload_page.dart';
 import 'lecturer_dashboard.dart';
 import 'models.dart';
-import 'auth_service.dart';
+import 'package:se_lab_project/authentication/auth_service.dart';
 
 void main() {
   runApp(SmartLearnApp());

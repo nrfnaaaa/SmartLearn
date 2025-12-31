@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'auth_service.dart';
 import 'register_screen.dart';
+import 'package:se_lab_project/HomeScreen/home_screen_student.dart';
+import 'lecturer_main.dart'; // Changed from home_screen_lecturer.dart
+import '../learning_materials/models.dart';
 
 class LoginScreen extends StatefulWidget {
   final Function(String, String) onLoginSuccess;
@@ -13,7 +16,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
-  final TextEditingController _usernameController = TextEditingController(); // Changed from _emailController
+  final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isLoading = false;
@@ -36,13 +39,36 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       final email = _fullEmail;
-      final user = await _authService.signInWithEmailAndPassword(
+      final firebaseUser = await _authService.signInWithEmailAndPassword(
         email,
         _passwordController.text.trim(),
       );
 
-      if (user != null) {
-        widget.onLoginSuccess(_selectedRole, email);
+      if (firebaseUser != null) {
+        // SUCCESS! Now navigate to the appropriate dashboard
+        if (_selectedRole == 'Lecturer') {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => LecturerMain(
+                userEmail: email,
+                username: _usernameController.text.trim().isEmpty
+                    ? 'Lecturer'
+                    : _usernameController.text.trim(),
+              ),
+            ),
+          );
+        } else {
+          // STUDENT DASHBOARD
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => HomeScreenStudent(
+                userEmail: email,
+              ),
+            ),
+          );
+        }
       } else {
         setState(() {
           _error = 'Login failed. Please check your credentials.';
@@ -50,7 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } catch (e) {
       setState(() {
-        _error = e.toString();
+        _error = 'Error: ${e.toString()}';
       });
     } finally {
       setState(() {
@@ -281,7 +307,7 @@ class _LoginScreenState extends State<LoginScreen> {
         onTap: () {
           setState(() {
             _selectedRole = role;
-            _usernameController.text = ''; // Clear username when switching roles
+            _usernameController.text = '';
           });
         },
         child: Container(

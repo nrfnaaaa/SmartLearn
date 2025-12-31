@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:se_lab_project/learning_materials/student_learning_materials_page.dart';
+import '../learning_materials/models.dart';
 
 class HomeScreenStudent extends StatefulWidget {
   final String userEmail;
@@ -95,25 +97,29 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     required String title,
     required String subtitle,
     required Color color,
+    required VoidCallback onTap,
   }) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: Colors.white, size: 28),
-            const SizedBox(height: 8),
-            Text(title,
-                style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
-            Text(subtitle,
-                style:
-                const TextStyle(color: Colors.white70, fontSize: 12)),
-          ],
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: Colors.white, size: 28),
+              const SizedBox(height: 8),
+              Text(title,
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
+              Text(subtitle,
+                  style:
+                  const TextStyle(color: Colors.white70, fontSize: 12)),
+            ],
+          ),
         ),
       ),
     );
@@ -232,6 +238,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     return buildWhiteCard(
       title: 'Learning Materials',
       trailing: 'View All',
+      onTrailingTap: _navigateToLearningMaterials,
       child: Column(
         children: [
           buildMaterialTile(
@@ -239,6 +246,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             bg: const Color(0xFFFFF2E0),
             title: 'Mathematics Notes',
             subtitle: '12 chapters',
+            onTap: _navigateToLearningMaterials,
           ),
           const SizedBox(height: 12),
           buildMaterialTile(
@@ -246,8 +254,65 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             bg: const Color(0xFFEAF3FF),
             title: 'Computer Science Notes',
             subtitle: '15 chapters',
+            onTap: _navigateToLearningMaterials,
           ),
         ],
+      ),
+    );
+  }
+
+  void _navigateToLearningMaterials() {
+    // Sample data for student learning materials
+    List<LearningMaterial> studentMaterials = [
+      LearningMaterial(
+        id: '1',
+        title: 'Calculus Fundamentals',
+        category: 'Mathematics',
+        type: 'PDF',
+        size: '2.4 MB',
+        chapters: 8,
+        uploadDate: '2024-01-15',
+        downloads: 234,
+        uploadedBy: 'Dr. Sarah Wong',
+      ),
+      LearningMaterial(
+        id: '2',
+        title: 'Introduction to Programming',
+        category: 'Computer Science',
+        type: 'PDF',
+        size: '3.1 MB',
+        chapters: 12,
+        uploadDate: '2024-01-10',
+        downloads: 189,
+        uploadedBy: 'Dr. Sarah Wong',
+      ),
+      LearningMaterial(
+        id: '3',
+        title: 'Physics Basics',
+        category: 'Physics',
+        type: 'PDF',
+        size: '4.2 MB',
+        chapters: 6,
+        uploadDate: '2024-01-05',
+        downloads: 156,
+        uploadedBy: 'Dr. Sarah Wong',
+      ),
+    ];
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LearningMaterialsPage(
+          materials: studentMaterials,
+          user: User(
+            name: username,
+            email: widget.userEmail,
+            role: 'Student',
+          ),
+          onBack: () => Navigator.pop(context),
+          // Add logout if needed
+          // onLogout: () { ... },
+        ),
       ),
     );
   }
@@ -257,32 +322,36 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     required Color bg,
     required String title,
     required String subtitle,
+    required VoidCallback onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration:
-      BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration:
-            BoxDecoration(color: color, shape: BoxShape.circle),
-            child: const Icon(Icons.menu_book, color: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title,
-                  style:
-                  const TextStyle(fontWeight: FontWeight.bold)),
-              Text(subtitle,
-                  style:
-                  const TextStyle(color: Colors.black54)),
-            ],
-          ),
-        ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration:
+        BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration:
+              BoxDecoration(color: color, shape: BoxShape.circle),
+              child: const Icon(Icons.menu_book, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style:
+                    const TextStyle(fontWeight: FontWeight.bold)),
+                Text(subtitle,
+                    style:
+                    const TextStyle(color: Colors.black54)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -292,6 +361,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     required String title,
     required Widget child,
     String? trailing,
+    VoidCallback? onTrailingTap,
   }) {
     return Container(
       margin: const EdgeInsets.all(16),
@@ -318,8 +388,11 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                       fontSize: 18,
                       fontWeight: FontWeight.bold)),
               if (trailing != null)
-                Text(trailing,
-                    style: const TextStyle(color: Colors.blue)),
+                GestureDetector(
+                  onTap: onTrailingTap,
+                  child: Text(trailing,
+                      style: const TextStyle(color: Colors.blue)),
+                ),
             ],
           ),
           const SizedBox(height: 16),
@@ -413,6 +486,12 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                         title: 'Start Quiz',
                         subtitle: 'Test your knowledge',
                         color: Colors.deepPurple,
+                        onTap: () {
+                          // Handle quiz navigation
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Quiz - Coming Soon!')),
+                          );
+                        },
                       ),
                       const SizedBox(width: 12),
                       buildQuickAction(
@@ -420,6 +499,12 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                         title: 'AI Recommendations',
                         subtitle: 'Personalized topics',
                         color: Colors.teal,
+                        onTap: () {
+                          // Handle AI recommendations
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('AI Recommendations - Coming Soon!')),
+                          );
+                        },
                       ),
                     ],
                   ),

@@ -59,4 +59,5 @@ class DefaultFirebaseOptions {
     projectId: 'smartlearn-1810b',
     storageBucket: 'smartlearn-1810b.firebasestorage.app',
   );
+
 }

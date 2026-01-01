@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:se_lab_project/learning_materials/student_learning_materials_page.dart';
-import 'package:se_lab_project/profile/profile.dart'; // Add this import
+import 'package:se_lab_project/profile/profile.dart';
 import '../learning_materials/models.dart';
 
 class HomeScreenStudent extends StatefulWidget {
-  final String userEmail;
-  final Map<String, dynamic>? studentData; // Add this
+  final AppUser user; // Changed from String userEmail to AppUser user
 
   const HomeScreenStudent({
     Key? key,
-    required this.userEmail,
-    this.studentData,
+    required this.user, // Changed parameter name
   }) : super(key: key);
 
   @override
@@ -20,7 +18,7 @@ class HomeScreenStudent extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreenStudent> {
   int _currentIndex = 0;
 
-  String get username => widget.userEmail.split('@').first;
+  String get username => widget.user.fullName; // Get from AppUser object
 
   // ================= NAVIGATION METHODS =================
   void _onBottomNavTapped(int index) {
@@ -48,9 +46,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
       context,
       MaterialPageRoute(
         builder: (context) => ProfileScreen(
-          userName: username, // from widget.userEmail.split('@').first
-          userEmail: widget.userEmail,
-          userRole: 'Student',
+          user: widget.user, // Pass the entire AppUser object
           userLevel: 12, // You can store this in state management
           userPoints: 2450, // You can store this in state management
         ),
@@ -346,11 +342,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
       MaterialPageRoute(
         builder: (context) => LearningMaterialsPage(
           materials: studentMaterials,
-          user: User(
-            name: username,
-            email: widget.userEmail,
-            role: 'Student',
-          ),
+          user: widget.user, // Pass the AppUser object
           onBack: () => Navigator.pop(context),
         ),
       ),
@@ -448,7 +440,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     return Scaffold(
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: _onBottomNavTapped, // Updated to use new method
+        onTap: _onBottomNavTapped,
         type: BottomNavigationBarType.fixed,
         selectedItemColor: const Color(0xFF4B3BFF),
         items: const [

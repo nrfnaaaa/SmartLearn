@@ -3,7 +3,7 @@ import 'models.dart';
 
 class LearningMaterialsPage extends StatelessWidget {
   final List<LearningMaterial> materials;
-  final User user;
+  final AppUser user;
   final VoidCallback? onBack;
   final VoidCallback? onLogout;
 
@@ -137,7 +137,7 @@ class LearningMaterialsPage extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            user.name.isNotEmpty ? user.name : 'Student',
+                            user.fullName.isNotEmpty ? user.fullName : 'Student',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 24,

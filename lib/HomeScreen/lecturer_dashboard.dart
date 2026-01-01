@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:se_lab_project/profile/lecturer_profile_screen.dart';
-import '../learning_materials/models.dart';
+import 'package:se_lab_project/learning_materials/models.dart';
 
 class LecturerDashboard extends StatelessWidget {
-  final User user;
+  final AppUser user;
   final int materialsCount;
   final int questionsCount;
   final int studentsCount;
-  final Map<String, dynamic>? lecturerData;
   final Function(String) onNavigate;
   final VoidCallback onLogout;
 
@@ -17,21 +15,12 @@ class LecturerDashboard extends StatelessWidget {
     required this.materialsCount,
     required this.questionsCount,
     required this.studentsCount,
-    this.lecturerData,
     required this.onNavigate,
     required this.onLogout,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Use lecturerData if available, otherwise use constructor values
-    final actualMaterialsCount = lecturerData?['materialsCount'] ?? materialsCount;
-    final actualQuestionsCount = lecturerData?['questionsCount'] ?? questionsCount;
-    final actualStudentsCount = lecturerData?['studentsCount'] ?? studentsCount;
-    final department = lecturerData?['department'] ?? 'Computer Science';
-    final joinDate = lecturerData?['formattedJoinDate'] ?? 'November 2025';
-    final totalDownloads = lecturerData?['totalDownloads'] ?? 1234;
-
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -52,7 +41,7 @@ class LecturerDashboard extends StatelessWidget {
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNavigation(context),
+      bottomNavigationBar: _buildBottomNavigation(),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -96,7 +85,7 @@ class LecturerDashboard extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              user.name,
+                              user.fullName,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 24,
@@ -104,7 +93,7 @@ class LecturerDashboard extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${user.role} • $department',
+                              user.role,
                               style: TextStyle(
                                 color: Colors.white.withAlpha(204),
                                 fontSize: 14,
@@ -113,15 +102,7 @@ class LecturerDashboard extends StatelessWidget {
                           ],
                         ),
                         GestureDetector(
-                          onTap: () => _navigateToProfile(
-                            context,
-                            department: department,
-                            joinDate: joinDate,
-                            materialsCount: actualMaterialsCount,
-                            questionsCount: actualQuestionsCount,
-                            studentsCount: actualStudentsCount,
-                            totalDownloads: totalDownloads,
-                          ),
+                          onTap: () => onNavigate('profile'),
                           child: Container(
                             width: 48,
                             height: 48,
@@ -142,7 +123,7 @@ class LecturerDashboard extends StatelessWidget {
                           child: _buildStatCard(
                             icon: Icons.people,
                             label: 'Students',
-                            value: actualStudentsCount.toString(),
+                            value: studentsCount.toString(),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -152,7 +133,7 @@ class LecturerDashboard extends StatelessWidget {
                             child: _buildStatCard(
                               icon: Icons.description,
                               label: 'Materials',
-                              value: actualMaterialsCount.toString(),
+                              value: materialsCount.toString(),
                             ),
                           ),
                         ),
@@ -161,7 +142,7 @@ class LecturerDashboard extends StatelessWidget {
                           child: _buildStatCard(
                             icon: Icons.quiz,
                             label: 'Questions',
-                            value: actualQuestionsCount.toString(),
+                            value: questionsCount.toString(),
                           ),
                         ),
                       ],
@@ -200,32 +181,48 @@ class LecturerDashboard extends StatelessWidget {
                               icon: Icons.cloud_upload,
                               title: 'Upload Materials',
                               subtitle: 'Add study resources',
-                              color: const Color(0xFF3B82F6),
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF006494), Color(0xFF0083B0)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
                               onTap: () => onNavigate('learning-materials'),
                             ),
                             _buildActionCard(
                               icon: Icons.quiz,
                               title: 'Question Bank',
                               subtitle: 'Manage quiz questions',
-                              color: const Color(0xFF8B5CF6),
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF4B0082), Color(0xFF7600BC)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
                               onTap: () => onNavigate('question-bank'),
                             ),
                             _buildActionCard(
                               icon: Icons.analytics,
                               title: 'Monitor Students',
                               subtitle: 'View performance',
-                              color: const Color(0xFF10B981),
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF0F9D58), Color(0xFF137D4A)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
                               onTap: () => onNavigate('student-monitoring'),
                             ),
                             _buildActionCard(
                               icon: Icons.notifications,
                               title: 'Send Notifications',
                               subtitle: 'Engage students',
-                              color: const Color(0xFFF59E0B),
-                              onTap: () => onNavigate('notifications'),
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFD97706), Color(0xFFB45309)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              onTap: () {},
                             ),
                           ],
-                        ),
+                        )
                       ],
                     ),
 
@@ -264,7 +261,7 @@ class LecturerDashboard extends StatelessWidget {
                                 title: 'Material Uploaded',
                                 subtitle: 'Classical Mechanics - Physics',
                                 time: '2h ago',
-                                color: Colors.blue,
+                                color: const Color(0xFF0096C7),
                               ),
                               const SizedBox(height: 12),
                               _buildActivityItem(
@@ -272,7 +269,7 @@ class LecturerDashboard extends StatelessWidget {
                                 title: 'Questions Added',
                                 subtitle: '5 new questions to Mathematics',
                                 time: '5h ago',
-                                color: Colors.purple,
+                                color: const Color(0xFF7600BC),
                               ),
                               const SizedBox(height: 12),
                               _buildActivityItem(
@@ -342,14 +339,14 @@ class LecturerDashboard extends StatelessWidget {
                                 value: '89',
                                 subtitle: 'This week',
                                 bgColor: const Color(0xFFF5F3FF),
-                                valueColor: const Color(0xFF8B5CF6),
+                                valueColor: const Color(0xFF7600BC),
                               ),
                               _buildPerformanceCard(
                                 title: 'Material Downloads',
-                                value: '$totalDownloads',
+                                value: '234',
                                 subtitle: 'Total this month',
                                 bgColor: const Color(0xFFFFF7ED),
-                                valueColor: const Color(0xFFEA580C),
+                                valueColor: const Color(0xFF0096C7),
                               ),
                             ],
                           ),
@@ -425,31 +422,7 @@ class LecturerDashboard extends StatelessWidget {
     );
   }
 
-  void _navigateToProfile(
-      BuildContext context, {
-        required String department,
-        required String joinDate,
-        required int materialsCount,
-        required int questionsCount,
-        required int studentsCount,
-        required int totalDownloads,
-      }) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => LecturerProfileScreen(
-          userName: user.name,
-          userEmail: user.email,
-          department: department,
-          joinDate: joinDate,
-          materialsCount: materialsCount,
-          questionsCount: questionsCount,
-          studentsCount: studentsCount,
-          totalDownloads: totalDownloads,
-        ),
-      ),
-    );
-  }
+  // ========== Reusable Widgets ==========
 
   Widget _buildStatCard({
     required IconData icon,
@@ -504,7 +477,7 @@ class LecturerDashboard extends StatelessWidget {
     required IconData icon,
     required String title,
     required String subtitle,
-    required Color color,
+    required LinearGradient gradient,
     required VoidCallback onTap,
   }) {
     return Material(
@@ -514,15 +487,11 @@ class LecturerDashboard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [color, Color.alphaBlend(const Color(0xCC000000), color)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            gradient: gradient,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: color.withAlpha(76),
+                color: Colors.black.withAlpha(76),
                 blurRadius: 10,
                 spreadRadius: 2,
               ),
@@ -599,23 +568,12 @@ class LecturerDashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(color: Color(0xFF666666)),
-                ),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(subtitle, style: const TextStyle(color: Color(0xFF666666))),
               ],
             ),
           ),
-          Text(
-            time,
-            style: const TextStyle(color: Color(0xFF999999)),
-          ),
+          Text(time, style: const TextStyle(color: Color(0xFF999999))),
         ],
       ),
     );
@@ -646,10 +604,7 @@ class LecturerDashboard extends StatelessWidget {
           Flexible(
             child: Text(
               title,
-              style: TextStyle(
-                color: Colors.grey[700],
-                fontSize: 14,
-              ),
+              style: TextStyle(color: Colors.grey[700], fontSize: 14),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -658,21 +613,14 @@ class LecturerDashboard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               value,
-              style: TextStyle(
-                color: valueColor,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(color: valueColor, fontSize: 20, fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(height: 8),
           Flexible(
             child: Text(
               subtitle,
-              style: const TextStyle(
-                color: Color(0xFF666666),
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: Color(0xFF666666), fontSize: 12),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -682,52 +630,23 @@ class LecturerDashboard extends StatelessWidget {
     );
   }
 
-  Widget _buildBottomNavigation(BuildContext context) {
+  Widget _buildBottomNavigation() {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: Colors.grey[200]!)),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(25),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
+          BoxShadow(color: Colors.black.withAlpha(25), blurRadius: 10, spreadRadius: 2),
         ],
       ),
       padding: const EdgeInsets.all(16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildNavItem(
-            icon: Icons.analytics,
-            label: 'Home',
-            isActive: true,
-            onTap: () {},
-          ),
-          _buildNavItem(
-            icon: Icons.cloud_upload,
-            label: 'Upload',
-            onTap: () => onNavigate('learning-materials'),
-          ),
-          _buildNavItem(
-            icon: Icons.people,
-            label: 'Students',
-            onTap: () => onNavigate('student-monitoring'),
-          ),
-          _buildNavItem(
-            icon: Icons.person,
-            label: 'Profile',
-            onTap: () => _navigateToProfile(
-              context,
-              department: lecturerData?['department'] ?? 'Computer Science',
-              joinDate: lecturerData?['formattedJoinDate'] ?? 'November 2025',
-              materialsCount: lecturerData?['materialsCount'] ?? materialsCount,
-              questionsCount: lecturerData?['questionsCount'] ?? questionsCount,
-              studentsCount: lecturerData?['studentsCount'] ?? studentsCount,
-              totalDownloads: lecturerData?['totalDownloads'] ?? 1234,
-            ),
-          ),
+          _buildNavItem(icon: Icons.analytics, label: 'Home', isActive: true, onTap: () {}),
+          _buildNavItem(icon: Icons.cloud_upload, label: 'Upload', onTap: () => onNavigate('learning-materials')),
+          _buildNavItem(icon: Icons.people, label: 'Students', onTap: () => onNavigate('student-monitoring')),
+          _buildNavItem(icon: Icons.person, label: 'Profile', onTap: () => onNavigate('profile')),
         ],
       ),
     );
@@ -751,20 +670,10 @@ class LecturerDashboard extends StatelessWidget {
               color: isActive ? const Color(0xFFF5F3FF) : Colors.grey[100],
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: isActive ? const Color(0xFF7C3AED) : const Color(0xFF999999),
-              size: 20,
-            ),
+            child: Icon(icon, color: isActive ? const Color(0xFF7C3AED) : const Color(0xFF999999), size: 20),
           ),
           const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: isActive ? const Color(0xFF7C3AED) : const Color(0xFF666666),
-              fontSize: 12,
-            ),
-          ),
+          Text(label, style: TextStyle(color: isActive ? const Color(0xFF7C3AED) : const Color(0xFF666666), fontSize: 12)),
         ],
       ),
     );

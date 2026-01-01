@@ -1,8 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-
 import 'package:se_lab_project/profile/settings/settings_screen.dart';
 import 'package:se_lab_project/authentication/login_screen.dart';
 
@@ -11,92 +7,62 @@ class LecturerProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    // 🔒 STATIC DATA (NO FIRESTORE)
+    const String name = 'Dr. John Doe';
+    const String email = 'lecturer@university.edu';
+    const String department = 'Computer Science';
+    const String joinDate = 'November 2025';
 
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('lecturers')
-          .doc(uid)
-          .snapshots(),
-      builder: (context, snapshot) {
-        // Loading
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
+    const int materialsCount = 12;
+    const int questionsCount = 48;
+    const int studentsCount = 120;
+    const int totalDownloads = 1340;
 
-        // Error
-        if (!snapshot.hasData || snapshot.hasError) {
-          return const Scaffold(
-            body: Center(child: Text('Failed to load profile')),
-          );
-        }
-
-        final data = snapshot.data!.data() as Map<String, dynamic>;
-
-        // Firestore fields
-        final String name = data['name'] ?? '';
-        final String email = data['email'] ?? '';
-        final String department = data['department'] ?? '';
-        final int materialsCount = data['materialsCount'] ?? 0;
-        final int questionsCount = data['questionCount'] ?? 0;
-        final int studentsCount = data['studentsCount'] ?? 0;
-        final int totalDownloads = data['totalDownloads'] ?? 0;
-
-        final DateTime joinDate =
-        (data['joinDate'] as Timestamp).toDate();
-
-        final String formattedJoinDate =
-        DateFormat('MMMM yyyy').format(joinDate);
-
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Profile'),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.settings),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const SettingsScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Profile'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const SettingsScreen(),
+                ),
+              );
+            },
           ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                _buildProfileHeader(
-                  name,
-                  email,
-                  department,
-                  formattedJoinDate,
-                ),
-                const SizedBox(height: 24),
-                _buildAccountInfo(
-                  email,
-                  department,
-                  formattedJoinDate,
-                ),
-                const SizedBox(height: 24),
-                _buildTeachingStats(
-                  materialsCount,
-                  questionsCount,
-                  studentsCount,
-                  totalDownloads,
-                ),
-                const SizedBox(height: 24),
-                _buildLogoutButton(context),
-              ],
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            _buildProfileHeader(
+              name,
+              email,
+              department,
+              joinDate,
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 24),
+            _buildAccountInfo(
+              email,
+              department,
+              joinDate,
+            ),
+            const SizedBox(height: 24),
+            _buildTeachingStats(
+              materialsCount,
+              questionsCount,
+              studentsCount,
+              totalDownloads,
+            ),
+            const SizedBox(height: 24),
+            _buildLogoutButton(context),
+          ],
+        ),
+      ),
     );
   }
 
@@ -125,7 +91,7 @@ class LecturerProfileScreen extends StatelessWidget {
                 radius: 32,
                 backgroundColor: Colors.white,
                 child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : 'L',
+                  name[0],
                   style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
@@ -146,13 +112,9 @@ class LecturerProfileScreen extends StatelessWidget {
                         color: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 4),
                     Text(
                       email,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.white70,
-                      ),
+                      style: const TextStyle(color: Colors.white70),
                     ),
                     const SizedBox(height: 6),
                     _roleChip(),
@@ -166,20 +128,13 @@ class LecturerProfileScreen extends StatelessWidget {
             children: [
               const Icon(Icons.school, color: Colors.white70, size: 18),
               const SizedBox(width: 6),
-              Text(
-                department,
-                style: const TextStyle(color: Colors.white),
-              ),
+              Text(department, style: const TextStyle(color: Colors.white)),
               const Spacer(),
-              const Icon(Icons.calendar_month,
-                  color: Colors.white70, size: 18),
+              const Icon(Icons.calendar_month, color: Colors.white70, size: 18),
               const SizedBox(width: 6),
               Text(
                 'Joined $joinDate',
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ],
           ),
@@ -197,20 +152,12 @@ class LecturerProfileScreen extends StatelessWidget {
       ),
       child: const Text(
         'Lecturer',
-        style: TextStyle(
-          fontSize: 12,
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-        ),
+        style: TextStyle(color: Colors.white, fontSize: 12),
       ),
     );
   }
 
-  Widget _buildAccountInfo(
-      String email,
-      String department,
-      String joinDate,
-      ) {
+  Widget _buildAccountInfo(String email, String department, String joinDate) {
     return _card(
       title: 'Account Information',
       children: [
@@ -234,89 +181,38 @@ class LecturerProfileScreen extends StatelessWidget {
     return _card(
       title: 'Teaching Statistics',
       children: [
-        _statRow(
-          'Materials Uploaded',
-          materials.toString(),
-          Icons.cloud_upload,
-          Colors.blue,
-          'Questions Created',
-          questions.toString(),
-          Icons.quiz,
-          Colors.purple,
-        ),
-        const SizedBox(height: 20),
-        _statRow(
-          'Students Taught',
-          students.toString(),
-          Icons.people,
-          Colors.green,
-          'Total Downloads',
-          _formatNumber(downloads),
-          Icons.download,
-          Colors.orange,
-        ),
+        _infoRow('Materials Uploaded', materials.toString()),
+        _divider(),
+        _infoRow('Questions Created', questions.toString()),
+        _divider(),
+        _infoRow('Students Taught', students.toString()),
+        _divider(),
+        _infoRow('Total Downloads', downloads.toString()),
       ],
+    );
+  }
+
+  Widget _buildLogoutButton(BuildContext context) {
+    return ElevatedButton.icon(
+      icon: const Icon(Icons.logout),
+      label: const Text('Logout'),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.red,
+        padding: const EdgeInsets.all(16),
+      ),
+      onPressed: () {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => LoginScreen(onLoginSuccess: (_, __) {}),
+          ),
+              (route) => false,
+        );
+      },
     );
   }
 
   // ================= HELPERS =================
-
-  Widget _statRow(
-      String t1,
-      String v1,
-      IconData i1,
-      Color c1,
-      String t2,
-      String v2,
-      IconData i2,
-      Color c2,
-      ) {
-    return Row(
-      children: [
-        Expanded(child: _statCard(t1, v1, i1, c1)),
-        const SizedBox(width: 16),
-        Expanded(child: _statCard(t2, v2, i2, c2)),
-      ],
-    );
-  }
-
-  Widget _statCard(
-      String title,
-      String value,
-      IconData icon,
-      Color color,
-      ) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-              Text(
-                title,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _card({required String title, required List<Widget> children}) {
     return Container(
@@ -325,18 +221,13 @@ class LecturerProfileScreen extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-          ),
+          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style:
-              const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
           ...children,
         ],
@@ -355,32 +246,4 @@ class LecturerProfileScreen extends StatelessWidget {
   }
 
   Widget _divider() => const Divider(height: 20);
-
-  Widget _buildLogoutButton(BuildContext context) {
-    return ElevatedButton.icon(
-      icon: const Icon(Icons.logout),
-      label: const Text('Logout'),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.red,
-        padding: const EdgeInsets.all(16),
-      ),
-      onPressed: () {
-        FirebaseAuth.instance.signOut();
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (_) => LoginScreen(onLoginSuccess: (_, __) {}),
-          ),
-              (route) => false,
-        );
-      },
-    );
-  }
-
-  String _formatNumber(int number) {
-    if (number >= 1000) {
-      return '${(number / 1000).toStringAsFixed(1)}k';
-    }
-    return number.toString();
-  }
 }

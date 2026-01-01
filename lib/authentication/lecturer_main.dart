@@ -1,18 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:se_lab_project/HomeScreen/lecturer_dashboard.dart';
 import 'package:se_lab_project/learning_materials/material_upload_page.dart';
-import '../learning_materials/models.dart';
+import '../learning_materials/models.dart'; // AppUser & LearningMaterial
 import 'auth_service.dart';
+import 'package:se_lab_project/HomeScreen/lecturer_dashboard.dart';
 
 class LecturerMain extends StatefulWidget {
-  final String userEmail;
-  final String username;
+  final AppUser user;
 
-  const LecturerMain({
-    super.key,
-    required this.userEmail,
-    required this.username,
-  });
+  const LecturerMain({super.key, required this.user});
 
   @override
   State<LecturerMain> createState() => _LecturerMainState();
@@ -27,7 +22,8 @@ class _LecturerMainState extends State<LecturerMain> {
   @override
   void initState() {
     super.initState();
-    // Initialize materials in initState where we can access widget.username
+
+    // Initialize sample materials
     _materials = [
       LearningMaterial(
         id: '1',
@@ -38,7 +34,7 @@ class _LecturerMainState extends State<LecturerMain> {
         chapters: 8,
         uploadDate: '2024-01-15',
         downloads: 45,
-        uploadedBy: widget.username,
+        uploadedBy: widget.user.fullName,
       ),
       LearningMaterial(
         id: '2',
@@ -49,7 +45,7 @@ class _LecturerMainState extends State<LecturerMain> {
         chapters: 12,
         uploadDate: '2024-01-10',
         downloads: 62,
-        uploadedBy: widget.username,
+        uploadedBy: widget.user.fullName,
       ),
       LearningMaterial(
         id: '3',
@@ -60,11 +56,12 @@ class _LecturerMainState extends State<LecturerMain> {
         chapters: 6,
         uploadDate: '2024-01-05',
         downloads: 38,
-        uploadedBy: widget.username,
+        uploadedBy: widget.user.fullName,
       ),
     ];
   }
 
+  // Handle navigation from dashboard
   void _handleNavigate(String route, BuildContext context) {
     switch (route) {
       case 'learning-materials':
@@ -74,15 +71,11 @@ class _LecturerMainState extends State<LecturerMain> {
             builder: (context) => MaterialUploadPage(
               materials: _materials,
               onUpload: (newMaterial) {
-                setState(() {
-                  _materials.add(newMaterial);
-                });
+                setState(() => _materials.add(newMaterial));
                 Navigator.pop(context);
               },
               onDelete: (materialId) {
-                setState(() {
-                  _materials.removeWhere((m) => m.id == materialId);
-                });
+                setState(() => _materials.removeWhere((m) => m.id == materialId));
               },
               onBack: () => Navigator.pop(context),
               onLogout: _handleLogout,
@@ -91,15 +84,15 @@ class _LecturerMainState extends State<LecturerMain> {
         );
         break;
       case 'question-bank':
-      // Navigate to question bank page
         _showComingSoonSnackbar('Question Bank');
         break;
       case 'student-monitoring':
-      // Navigate to student monitoring page
         _showComingSoonSnackbar('Student Monitoring');
         break;
+      case 'notifications':
+        _showComingSoonSnackbar('Notifications');
+        break;
       case 'profile':
-      // Navigate to profile page
         _showComingSoonSnackbar('Profile');
         break;
       default:
@@ -111,25 +104,20 @@ class _LecturerMainState extends State<LecturerMain> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$feature - Coming Soon!'),
-        duration: Duration(seconds: 2),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
 
-  void _handleLogout() {
-    _authService.signOut();
-    // Navigate back to login screen
+  void _handleLogout() async {
+    await _authService.signOut();
     Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
   }
 
   @override
   Widget build(BuildContext context) {
     return LecturerDashboard(
-      user: User(
-        name: widget.username,
-        email: widget.userEmail,
-        role: 'Lecturer',
-      ),
+      user: widget.user,
       materialsCount: _materials.length,
       questionsCount: _questionsCount,
       studentsCount: _studentsCount,

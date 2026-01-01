@@ -6,19 +6,16 @@ import 'widgets/learning_statistics.dart';
 import 'widgets/progress_by_topics.dart';
 import 'settings/settings_screen.dart';
 import 'widgets/logout_button.dart';
+import '../learning_materials/models.dart'; // Import AppUser
 
 class ProfileScreen extends StatelessWidget {
-  final String userName;
-  final String userEmail;
-  final String userRole;
+  final AppUser user; // Add this
   final int userLevel;
   final int userPoints;
 
   const ProfileScreen({
     super.key,
-    required this.userName,
-    required this.userEmail,
-    required this.userRole,
+    required this.user, // Add this
     this.userLevel = 12,
     this.userPoints = 2450,
   });
@@ -48,9 +45,9 @@ class ProfileScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ProfileHeader(
-              userName: userName,
-              userEmail: userEmail,
-              userRole: userRole,
+              userName: user.fullName, // Changed
+              userEmail: user.email, // Changed
+              userRole: user.role, // Changed
               userLevel: userLevel,
               userPoints: userPoints,
               pointsToNextLevel: 50,

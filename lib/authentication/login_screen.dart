@@ -32,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_usernameController.text
         .trim()
         .isEmpty || _passwordController.text.isEmpty) {
-      setState(() => _error = 'Please enter username and password');
+      _showErrorPopup('Please enter username and password');
       return;
     }
 
@@ -66,19 +66,185 @@ class _LoginScreenState extends State<LoginScreen> {
         errorMessage = 'Incorrect password.';
       if (e.toString().contains('user-not-found'))
         errorMessage = 'No account found for this username.';
-      setState(() => _error = errorMessage);
+      _showErrorPopup(errorMessage);
     } finally {
       setState(() => _isLoading = false);
     }
   }
 
+  void _showErrorPopup(String message) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(20),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.2),
+                  blurRadius: 20,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Top gradient header
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: _selectedRole == 'student'
+                        ? const LinearGradient(
+                      colors: [Color(0xFF4B3BFF), Color(0xFF9C8AF1)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                        : const LinearGradient(
+                      colors: [Color(0xFF9C8AF1), Color(0xFFFF6EC7)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(20),
+                      topRight: Radius.circular(20),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Image.asset(
+                        'assets/images/brainybytes.png',
+                        height: 30,
+                      ),
+                      const SizedBox(width: 12),
+                      const Text(
+                        "SmartLearn",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Content
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      // Error icon
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.error_outline,
+                          color: Colors.red,
+                          size: 32,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // Title
+                      Text(
+                        "Login Failed",
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: _selectedRole == 'student'
+                              ? const Color(0xFF4B3BFF)
+                              : const Color(0xFFFF6EC7),
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Message
+                      Text(
+                        message,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: Colors.black87,
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // Button
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            backgroundColor: _selectedRole == 'student'
+                                ? const Color(0xFF4B3BFF)
+                                : const Color(0xFFFF6EC7),
+                          ),
+                          child: const Text(
+                            "Try Again",
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Help text
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const RegisterScreen(),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          "Don't have an account? Sign Up",
+                          style: TextStyle(
+                            color: _selectedRole == 'student'
+                                ? const Color(0xFF4B3BFF)
+                                : const Color(0xFFFF6EC7),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery
-        .of(context)
-        .size
-        .width;
-    final boxWidth = (screenWidth - 64) / 3; // 16 padding + 12*2 spacing
+    final screenWidth = MediaQuery.of(context).size.width;
+    final boxWidth = (screenWidth - 64) / 3;
 
     return Scaffold(
       backgroundColor: const Color(0xFFE6E0F8),
@@ -88,8 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               // Top logo and features
               Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
                 child: Column(
                   children: [
                     Image.asset('assets/images/brainybytes.png', height: 140),
@@ -174,24 +339,27 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: ElevatedButton(
                         onPressed: _isLoading ? null : _login,
                         style: ButtonStyle(
-                          padding: MaterialStateProperty.all(const EdgeInsets
-                              .symmetric(vertical: 16)),
+                          padding: MaterialStateProperty.all(
+                              const EdgeInsets.symmetric(vertical: 16)),
                           shape: MaterialStateProperty.all(
                               RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12))),
-                          backgroundColor: MaterialStateProperty.resolveWith((
-                              states) {
-                            // Gradient for sign-in
-                            return null; // We will use Container + Ink for gradient below
+                          backgroundColor:
+                          MaterialStateProperty.resolveWith((states) {
+                            return null;
                           }),
                         ),
                         child: Ink(
                           decoration: BoxDecoration(
                             gradient: _selectedRole == 'student'
-                                ? const LinearGradient(
-                                colors: [Color(0xFF4B3BFF), Color(0xFF9C8AF1)])
-                                : const LinearGradient(
-                                colors: [Color(0xFF9C8AF1), Color(0xFFFF6EC7)]),
+                                ? const LinearGradient(colors: [
+                              Color(0xFF4B3BFF),
+                              Color(0xFF9C8AF1)
+                            ])
+                                : const LinearGradient(colors: [
+                              Color(0xFF9C8AF1),
+                              Color(0xFFFF6EC7)
+                            ]),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Container(
@@ -215,8 +383,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (_error.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
-                        child: Text(_error, style: const TextStyle(color: Colors
-                            .red)),
+                        child: Text(_error,
+                            style: const TextStyle(color: Colors.red)),
                       ),
                     const SizedBox(height: 12),
                     Center(
@@ -230,8 +398,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         },
                         child: const Text(
                           "Don't have an account? Sign Up",
-                          style: TextStyle(color: Colors.blue,
-                              fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              color: Colors.blue, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),
@@ -301,11 +469,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
     Color iconColor;
     if (selected && role == "student") {
-      iconColor = Colors.black; // bold black for student
+      iconColor = Colors.black;
     } else if (selected && role == "lecturer") {
-      iconColor = Colors.white; // bold white for lecturer
+      iconColor = Colors.white;
     } else {
-      iconColor = Colors.black; // default for unselected
+      iconColor = Colors.black;
     }
 
     return Expanded(
@@ -325,14 +493,14 @@ class _LoginScreenState extends State<LoginScreen> {
               Image.asset(
                 iconPath,
                 height: 28,
-                color: iconColor, // bold/clear icon color
+                color: iconColor,
               ),
               const SizedBox(height: 4),
               Text(
                 displayText,
                 style: TextStyle(
-                  color: selected && role == "lecturer" ? Colors.white : Colors
-                      .black,
+                  color:
+                  selected && role == "lecturer" ? Colors.white : Colors.black,
                   fontWeight: FontWeight.bold,
                 ),
               ),

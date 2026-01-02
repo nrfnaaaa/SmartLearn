@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:se_lab_project/learning_materials/models.dart';
 import 'package:se_lab_project/learning_materials/monitor_students.dart';
+import 'package:se_lab_project/profile/lecturer_profile_screen.dart';
 
 class LecturerDashboard extends StatelessWidget {
   final AppUser user;
@@ -104,7 +105,7 @@ class LecturerDashboard extends StatelessWidget {
                           ],
                         ),
                         GestureDetector(
-                          onTap: () => onNavigate('profile'),
+                          onTap: () => _navigateToProfile(context),
                           child: Container(
                             width: 48,
                             height: 48,
@@ -444,6 +445,21 @@ class LecturerDashboard extends StatelessWidget {
     );
   }
 
+  void _navigateToProfile(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LecturerProfileScreen(
+          user: user,
+          materialsCount: materialsCount,
+          questionsCount: questionsCount,
+          studentsCount: studentsCount,
+          onLogout: onLogout,
+        ),
+      ),
+    );
+  }
+
   // ========== Reusable Widgets ==========
 
   Widget _buildStatCard({
@@ -680,7 +696,7 @@ class LecturerDashboard extends StatelessWidget {
           _buildNavItem(
             icon: Icons.person,
             label: 'Profile',
-            onTap: () => onNavigate('profile'),
+            onTap: () => _navigateToProfile(context),
           ),
         ],
       ),

@@ -627,7 +627,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
                 maxY: 100,
                 barTouchData: BarTouchData(
                   touchTooltipData: BarTouchTooltipData(
-                    getTooltipColor: (bar) => Colors.blueGrey,
+                    tooltipBgColor: Colors.blueGrey, // FIXED: Changed from getTooltipColor to tooltipBgColor
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       final topic = _topics[groupIndex];
                       final percentage = _percentages[groupIndex];
@@ -759,7 +759,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
                 maxY: 100,
                 lineTouchData: LineTouchData(
                   touchTooltipData: LineTouchTooltipData(
-                    getTooltipColor: (touchedSpot) => Colors.blueGrey,
+                    tooltipBgColor: Colors.blueGrey, // FIXED: Changed from getTooltipColor to tooltipBgColor
                     getTooltipItems: (touchedSpots) {
                       return touchedSpots.map((touchedSpot) {
                         final weekIndex = touchedSpot.spotIndex;

@@ -3,7 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:se_lab_project/learning_materials/student_learning_materials_page.dart';
 import 'package:se_lab_project/profile/profile.dart';
 import '../learning_materials/models.dart';
-import '../services/material_service.dart'; // Import the service
+import '../services/material_service.dart';
+import 'package:se_lab_project/analytics-dashboard/screens/analytics_screen.dart'; // ADDED: Analytics import
 
 class HomeScreenStudent extends StatefulWidget {
   final AppUser user;
@@ -36,9 +37,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
         const SnackBar(content: Text('Quiz - Coming Soon!')),
       );
     } else if (index == 2) { // Analytics
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Analytics - Coming Soon!')),
-      );
+      _navigateToAnalytics(); // UPDATED: Call analytics navigation
     } else if (index == 3) { // Profile
       _navigateToProfile();
     }
@@ -54,6 +53,16 @@ class _HomeScreenState extends State<HomeScreenStudent> {
           userLevel: 12,
           userPoints: 2450,
         ),
+      ),
+    );
+  }
+
+  // ADDED: Navigate to AnalyticsScreen
+  void _navigateToAnalytics() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AnalyticsScreen(),
       ),
     );
   }
@@ -210,6 +219,74 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  // ================= QUICK ACTIONS SECTION =================
+  Widget buildQuickActionsSection() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Quick Actions',
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.white),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              buildQuickAction(
+                icon: Icons.quiz,
+                title: 'Start Quiz',
+                subtitle: 'Test your knowledge',
+                color: Colors.deepPurple,
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Quiz - Coming Soon!')),
+                  );
+                },
+              ),
+              const SizedBox(width: 12),
+              buildQuickAction(
+                icon: Icons.bar_chart,
+                title: 'Analytics',
+                subtitle: 'View performance',
+                color: Colors.pink,
+                onTap: _navigateToAnalytics,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              buildQuickAction(
+                icon: Icons.recommend,
+                title: 'AI Recommendations',
+                subtitle: 'Personalized topics',
+                color: Colors.teal,
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content: Text('AI Recommendations - Coming Soon!')),
+                  );
+                },
+              ),
+              const SizedBox(width: 12),
+              buildQuickAction(
+                icon: Icons.menu_book,
+                title: 'Materials',
+                subtitle: 'Study resources',
+                color: Colors.amber,
+                onTap: _navigateToLearningMaterials,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -627,50 +704,10 @@ class _HomeScreenState extends State<HomeScreenStudent> {
 
                 const SizedBox(height: 24),
 
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    'Quick Actions',
-                    style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white),
-                  ),
-                ),
+                // Quick Actions Section
+                buildQuickActionsSection(),
 
-                const SizedBox(height: 12),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      buildQuickAction(
-                        icon: Icons.quiz,
-                        title: 'Start Quiz',
-                        subtitle: 'Test your knowledge',
-                        color: Colors.deepPurple,
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Quiz - Coming Soon!')),
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 12),
-                      buildQuickAction(
-                        icon: Icons.recommend,
-                        title: 'AI Recommendations',
-                        subtitle: 'Personalized topics',
-                        color: Colors.teal,
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text('AI Recommendations - Coming Soon!')),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: 24),
 
                 buildPerformanceOverview(),
                 buildLearningMaterials(),

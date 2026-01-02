@@ -19,34 +19,15 @@ class LecturerDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF7C3AED),
-        elevation: 0,
-        title: const Text(
-          'Lecturer Dashboard',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            onPressed: onLogout,
-            tooltip: 'Logout',
-          ),
-        ],
-      ),
-      bottomNavigationBar: _buildBottomNavigation(context),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
             children: [
-              // Header
+              // Header Section
               Container(
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF7C3AED), Color(0xFFD02878)], // Deep purple → striking pink
+                    colors: [Color(0xFF7C3AED), Color(0xFFD02878)],
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                   ),
@@ -66,16 +47,18 @@ class LecturerDashboard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Top Row with Welcome Message and Larger Logo
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        // Welcome Message
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'Welcome back,',
                               style: TextStyle(
-                                color: Colors.white.withAlpha(255), // full white for max contrast
+                                color: Colors.white.withAlpha(255),
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -98,22 +81,44 @@ class LecturerDashboard extends StatelessWidget {
                             ),
                           ],
                         ),
+
+                        // Larger BrainyBytes Logo
                         GestureDetector(
                           onTap: () => _navigateToProfile(context),
                           child: Container(
-                            width: 48,
-                            height: 48,
+                            width: 60, // Increased from 40 to 60
+                            height: 60, // Increased from 40 to 60
                             decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(51),
-                              borderRadius: BorderRadius.circular(24),
+                              shape: BoxShape.circle,
+                              color: Colors.transparent,
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.3),
+                                width: 2,
+                              ),
                             ),
-                            child: const Icon(Icons.person, color: Colors.white),
+                            child: ClipOval(
+                              child: Image.asset(
+                                'assets/images/brainybytes.png',
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Container(
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withAlpha(51),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(Icons.person, color: Colors.white, size: 28), // Increased icon size
+                                  );
+                                },
+                              ),
+                            ),
                           ),
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 16),
-                    // Stats cards…
+
+                    // Stats Cards
                     Row(
                       children: [
                         Expanded(
@@ -327,8 +332,8 @@ class LecturerDashboard extends StatelessWidget {
                                 title: 'Average Score',
                                 value: '78%',
                                 subtitle: '↑ 5% from last week',
-                                bgColor: const Color(0xFFE6F4EA), // light green background
-                                valueColor: const Color(0xFF16A34A), // striking green text
+                                bgColor: const Color(0xFFE6F4EA),
+                                valueColor: const Color(0xFF16A34A),
                               ),
                               GestureDetector(
                                 onTap: () => _navigateToMonitorStudents(context),
@@ -336,23 +341,23 @@ class LecturerDashboard extends StatelessWidget {
                                   title: 'Active Students',
                                   value: '12/15',
                                   subtitle: '80% engagement',
-                                  bgColor: const Color(0xFFE6F0FA), // light blue background
-                                  valueColor: const Color(0xFF3B82F6), // blue text
+                                  bgColor: const Color(0xFFE6F0FA),
+                                  valueColor: const Color(0xFF3B82F6),
                                 ),
                               ),
                               _buildPerformanceCard(
                                 title: 'Quizzes Taken',
                                 value: '89',
                                 subtitle: 'This week',
-                                bgColor: const Color(0xFFF0E6FA), // light purple background
-                                valueColor: const Color(0xFF8B5CF6), // purple text
+                                bgColor: const Color(0xFFF0E6FA),
+                                valueColor: const Color(0xFF8B5CF6),
                               ),
                               _buildPerformanceCard(
                                 title: 'Material Downloads',
                                 value: '234',
                                 subtitle: 'Total this month',
-                                bgColor: const Color(0xFFFFF4E6), // light orange background
-                                valueColor: const Color(0xFFEA580C), // orange text
+                                bgColor: const Color(0xFFFFF4E6),
+                                valueColor: const Color(0xFFEA580C),
                               ),
                             ],
                           )
@@ -425,6 +430,7 @@ class LecturerDashboard extends StatelessWidget {
           ),
         ),
       ),
+      bottomNavigationBar: _buildBottomNavigation(context),
     );
   }
 
@@ -440,12 +446,6 @@ class LecturerDashboard extends StatelessWidget {
   }
 
   void _navigateToProfile(BuildContext context) {
-    print('Dashboard: Navigating to profile');
-    print('Dashboard: User fullName: ${user.fullName}');
-    print('Dashboard: User email: ${user.email}');
-    print('Dashboard: User materialsCount: ${user.materialsCount}');
-    print('Dashboard: User profileComplete: ${user.profileComplete}');
-
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -623,7 +623,7 @@ class LecturerDashboard extends StatelessWidget {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: bgColor, // solid background color
+        color: bgColor,
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.all(16),

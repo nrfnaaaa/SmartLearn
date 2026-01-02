@@ -1,14 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:se_lab_project/services/student_service.dart';
+import 'package:se_lab_project/learning_materials/models.dart';
 
 class MonitorStudentsPage extends StatefulWidget {
-  MonitorStudentsPage({super.key});
+  final String lecturerId;
+
+  const MonitorStudentsPage({
+    super.key,
+    required this.lecturerId,
+  });
 
   @override
   State<MonitorStudentsPage> createState() => _MonitorStudentsPageState();
 }
 
 class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
+  final StudentService _studentService = StudentService();
   final List<String> _topics = ['Physics', 'Math', 'Chemistry', 'Biology'];
   final List<double> _percentages = [75, 82, 60, 90];
   final List<Color> _barColors = [
@@ -18,82 +27,21 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
     Color(0xFFD97706), // Amber
   ];
 
-  // Line chart data for weekly performance
   final List<String> _weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5'];
   final List<double> _weeklyScores = [65, 72, 78, 82, 85];
   final List<double> _weeklyQuizzes = [18, 22, 25, 28, 30];
 
-  // Student data
-  final List<Map<String, dynamic>> _allStudents = [
-    {
-      'name': 'Muhammad Haikal bin Hassan',
-      'lastActive': '2h ago',
-      'avgScore': 75,
-      'quizzes': 8,
-      'weakTopics': 'Physics',
-      'email': 'haikalhasaan@unimas.siswa.my',
-      'joinDate': 'Sep 2023',
-      'status': 'Active',
-    },
-    {
-      'name': 'Nur Hanirah binti Fuad',
-      'lastActive': '5h ago',
-      'avgScore': 92,
-      'quizzes': 12,
-      'weakTopics': 'Math',
-      'email': 'hanirahfuad@siswa.unimas.my',
-      'joinDate': 'Aug 2023',
-      'status': 'Active',
-    },
-    {
-      'name': 'Michael Ang',
-      'lastActive': '1d ago',
-      'avgScore': 68,
-      'quizzes': 6,
-      'weakTopics': 'Physics, Chemistry',
-      'email': 'michaelang@siswa.unimas.my',
-      'joinDate': 'Oct 2023',
-      'status': 'Active',
-    },
-    {
-      'name': 'Yanti binti Yanto',
-      'lastActive': '3h ago',
-      'avgScore': 88,
-      'quizzes': 10,
-      'weakTopics': 'Biology',
-      'email': 'yantiyanto@siswa.unimas.my',
-      'joinDate': 'Sep 2023',
-      'status': 'Active',
-    },
-    {
-      'name': 'Robert Chen',
-      'lastActive': '2d ago',
-      'avgScore': 72,
-      'quizzes': 9,
-      'weakTopics': 'Chemistry',
-      'email': 'robert.chen@unimas.siswa.my',
-      'joinDate': 'Nov 2023',
-      'status': 'Inactive',
-    },
-    {
-      'name': 'Emily Wilson',
-      'lastActive': '4h ago',
-      'avgScore': 95,
-      'quizzes': 15,
-      'weakTopics': 'None',
-      'email': 'emily.w@unimas.siswa.my',
-      'joinDate': 'Jul 2023',
-      'status': 'Active',
-    },
-  ];
-
-  // Search functionality
-  String _searchQuery = '';
-  List<Map<String, dynamic>> _filteredStudents = [];
   TextEditingController _searchController = TextEditingController();
-
-  // Show all students state
   bool _showAllStudents = false;
+  String _searchQuery = '';
+
+  // Class statistics
+  Map<String, dynamic> _classStats = {
+    'totalStudents': 0,
+    'classAverage': 0,
+    'totalQuizzes': 0,
+    'activeToday': 0,
+  };
 
   // List of colors for student cards (will cycle through these)
   final List<Color> _studentCardColors = [
@@ -108,11 +56,22 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
   @override
   void initState() {
     super.initState();
-    _filteredStudents = List.from(_allStudents);
     _searchController.addListener(() {
       if (_searchController.text != _searchQuery) {
-        _filterStudents(_searchController.text);
+        setState(() {
+          _searchQuery = _searchController.text;
+        });
       }
+    });
+
+    // Load class statistics
+    _loadClassStatistics();
+  }
+
+  Future<void> _loadClassStatistics() async {
+    final stats = await _studentService.getClassStatistics(widget.lecturerId);
+    setState(() {
+      _classStats = stats;
     });
   }
 
@@ -122,62 +81,10 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
     super.dispose();
   }
 
-  void _filterStudents(String query) {
-    setState(() {
-      _searchQuery = query;
-
-      if (query.isEmpty) {
-        _filteredStudents = List.from(_allStudents);
-      } else {
-        final lowerCaseQuery = query.toLowerCase();
-        _filteredStudents = _allStudents.where((student) {
-          final name = student['name'].toString().toLowerCase();
-          final email = student['email'].toString().toLowerCase();
-          return name.contains(lowerCaseQuery) || email.contains(lowerCaseQuery);
-        }).toList();
-
-        // Sort: exact matches first, then partial matches
-        _filteredStudents.sort((a, b) {
-          final aName = a['name'].toString().toLowerCase();
-          final bName = b['name'].toString().toLowerCase();
-
-          // Check for exact name match
-          final aExactMatch = aName == lowerCaseQuery;
-          final bExactMatch = bName == lowerCaseQuery;
-
-          if (aExactMatch && !bExactMatch) return -1;
-          if (!aExactMatch && bExactMatch) return 1;
-
-          // Check for starts with match
-          final aStartsWith = aName.startsWith(lowerCaseQuery);
-          final bStartsWith = bName.startsWith(lowerCaseQuery);
-
-          if (aStartsWith && !bStartsWith) return -1;
-          if (!aStartsWith && bStartsWith) return 1;
-
-          // Check for contains match position
-          final aIndex = aName.indexOf(lowerCaseQuery);
-          final bIndex = bName.indexOf(lowerCaseQuery);
-
-          if (aIndex < bIndex) return -1;
-          if (aIndex > bIndex) return 1;
-
-          // Alphabetical order as tiebreaker
-          return aName.compareTo(bName);
-        });
-      }
-
-      // When searching, always show all search results
-      if (query.isNotEmpty) {
-        _showAllStudents = true;
-      }
-    });
-  }
-
   void _clearSearch() {
     _searchController.clear();
-    _filterStudents('');
     setState(() {
+      _searchQuery = '';
       _showAllStudents = false;
     });
   }
@@ -188,34 +95,311 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
     });
   }
 
+  // Method to delete a student
+  Future<void> _deleteStudent(String studentId, String studentName) async {
+    bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Student'),
+        content: Text('Are you sure you want to delete $studentName? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await _studentService.deleteStudent(studentId);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$studentName has been deleted'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        // Refresh statistics
+        await _loadClassStatistics();
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to delete student: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // Method to update student score
+  Future<void> _updateStudentScore(Student student) async {
+    final scoreController = TextEditingController(text: student.avgScore.toString());
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Update Average Score'),
+        content: TextField(
+          controller: scoreController,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'New Average Score (0-100)',
+            hintText: 'Enter score',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final score = int.tryParse(scoreController.text) ?? 0;
+              if (score >= 0 && score <= 100) {
+                try {
+                  await _studentService.updateStudentScore(
+                    student.id,
+                    score,
+                    student.quizzesCompleted,
+                  );
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Score updated to $score%'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                  await _loadClassStatistics(); // Refresh stats
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to update score: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please enter a valid score between 0-100'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Method to toggle student status
+  Future<void> _toggleStudentStatus(Student student) async {
+    try {
+      await _studentService.toggleStudentStatus(student.id, student.status);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${student.name} is now ${student.status == 'Active' ? 'Inactive' : 'Active'}'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update status: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // Method to update weak topics
+  Future<void> _updateWeakTopics(Student student) async {
+    final topicsController = TextEditingController(text: student.weakTopics);
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Update Weak Topics'),
+        content: TextField(
+          controller: topicsController,
+          decoration: InputDecoration(
+            labelText: 'Weak Topics (comma separated)',
+            hintText: 'Physics, Math, Chemistry',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final topics = topicsController.text.trim();
+              try {
+                await _studentService.updateWeakTopics(student.id, topics);
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Weak topics updated'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Failed to update topics: $e'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Add Student Dialog
+  Future<void> _showAddStudentDialog() async {
+    final nameController = TextEditingController();
+    final emailController = TextEditingController();
+    final departmentController = TextEditingController();
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add New Student'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: InputDecoration(
+                labelText: 'Full Name',
+                hintText: 'Enter student name',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailController,
+              decoration: InputDecoration(
+                labelText: 'Email',
+                hintText: 'student@unimas.siswa.my',
+              ),
+              keyboardType: TextInputType.emailAddress,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: departmentController,
+              decoration: InputDecoration(
+                labelText: 'Department',
+                hintText: 'Computer Science',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              if (nameController.text.isNotEmpty && emailController.text.isNotEmpty) {
+                final newStudent = Student(
+                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                  name: nameController.text,
+                  email: emailController.text,
+                  department: departmentController.text,
+                  joinDate: DateTime.now(),
+                  status: 'Active',
+                  avgScore: 0,
+                  quizzesCompleted: 0,
+                  weakTopics: 'None',
+                  lastActive: 'Just now',
+                  lecturerId: widget.lecturerId,
+                );
+
+                try {
+                  await _studentService.addStudent(newStudent);
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${nameController.text} added successfully'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                  await _loadClassStatistics(); // Refresh stats
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to add student: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Please fill in all required fields'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[100],
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              _buildHeader(context),
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    _buildSummaryCards(),
-                    const SizedBox(height: 20),
-                    _buildPerformanceSection(),
-                    const SizedBox(height: 20),
-                    _buildSearchBox(),
-                    const SizedBox(height: 20),
-                    _buildStudentPerformance(),
-                    const SizedBox(height: 20),
-                    _buildClassInsights(),
-                  ],
+        child: Column(
+          children: [
+            _buildHeader(context),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      _buildSummaryCards(),
+                      const SizedBox(height: 20),
+                      _buildPerformanceSection(),
+                      const SizedBox(height: 20),
+                      _buildSearchBox(),
+                      const SizedBox(height: 20),
+                      _buildStudentPerformanceSection(),
+                    ],
+                  ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _showAddStudentDialog(),
+        backgroundColor: Color(0xFF7C3AED),
+        child: Icon(Icons.person_add, color: Colors.white),
+        tooltip: 'Add New Student',
       ),
     );
   }
@@ -284,7 +468,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
           child: _summaryCard(
             icon: Icons.people,
             title: 'Total Students',
-            value: _allStudents.length.toString(),
+            value: _classStats['totalStudents'].toString(),
             cardColor: Color(0xFF2563EB), // Blue
             iconColor: Colors.white,
             textColor: Colors.white,
@@ -296,7 +480,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
           child: _summaryCard(
             icon: Icons.bar_chart,
             title: 'Class Average',
-            value: '78%',
+            value: '${_classStats['classAverage']}%',
             cardColor: Color(0xFF16A34A), // Green
             iconColor: Colors.white,
             textColor: Colors.white,
@@ -308,7 +492,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
           child: _summaryCard(
             icon: Icons.quiz,
             title: 'Total Quizzes',
-            value: '120',
+            value: _classStats['totalQuizzes'].toString(),
             cardColor: Color(0xFF7C3AED), // Purple
             iconColor: Colors.white,
             textColor: Colors.white,
@@ -320,7 +504,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
           child: _summaryCard(
             icon: Icons.flash_on,
             title: 'Active Today',
-            value: '9',
+            value: _classStats['activeToday'].toString(),
             cardColor: Color(0xFFD97706), // Orange
             iconColor: Colors.white,
             textColor: Colors.white,
@@ -393,18 +577,18 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
 
   // ================= Performance Section with Bar Chart =================
   Widget _buildPerformanceSection() {
-    return Container(
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: _barChartBox()),
-              const SizedBox(width: 16),
-              Expanded(child: _lineChartBox()),
-            ],
-          ),
-        ],
-      ),
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: _barChartBox()),
+            const SizedBox(width: 16),
+            Expanded(child: _lineChartBox()),
+          ],
+        ),
+        const SizedBox(height: 20),
+        _buildClassInsights(),
+      ],
     );
   }
 
@@ -775,18 +959,37 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
   }
 
   // ================= Student Performance =================
-  Widget _buildStudentPerformance() {
-    // Get the students to display based on current state
-    List<Map<String, dynamic>> studentsToShow;
+  Widget _buildStudentPerformanceSection() {
+    return StreamBuilder<List<Student>>(
+      stream: _searchQuery.isEmpty
+          ? _studentService.getStudentsByLecturer(widget.lecturerId)
+          : _studentService.searchStudents(_searchQuery, widget.lecturerId),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return Center(
+            child: Text('Error: ${snapshot.error}'),
+          );
+        }
+
+        final students = snapshot.data ?? [];
+
+        return _buildStudentList(students);
+      },
+    );
+  }
+
+  Widget _buildStudentList(List<Student> students) {
+    // Determine which students to show based on search and showAll state
+    List<Student> studentsToShow;
 
     if (_searchQuery.isNotEmpty) {
-      // When searching, show all filtered results
-      studentsToShow = _filteredStudents;
+      studentsToShow = students;
     } else {
-      // When not searching, show either first 3 or all based on _showAllStudents
-      studentsToShow = _showAllStudents
-          ? _filteredStudents
-          : _filteredStudents.take(3).toList();
+      studentsToShow = _showAllStudents ? students : students.take(3).toList();
     }
 
     return Column(
@@ -805,7 +1008,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${_filteredStudents.length} student${_filteredStudents.length != 1 ? 's' : ''} found${!_showAllStudents && _filteredStudents.length > 3 && _searchQuery.isEmpty ? ' (showing 3)' : ''}',
+                    '${students.length} student${students.length != 1 ? 's' : ''} found${!_showAllStudents && students.length > 3 && _searchQuery.isEmpty ? ' (showing 3)' : ''}',
                     style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                   ),
                 ],
@@ -821,29 +1024,23 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
         ),
         const SizedBox(height: 16),
 
-        if (_filteredStudents.isEmpty)
-          _buildNoResults(),
-        if (_filteredStudents.isNotEmpty)
-          ...studentsToShow.asMap().entries.map((entry) {
-            final index = entry.key;
-            final student = entry.value;
-            return _studentCard(
-              student['name'],
-              student['lastActive'],
-              student['avgScore'],
-              student['quizzes'],
-              student['weakTopics'],
-              student['email'],
-              student['joinDate'],
-              student['status'],
-              isSearchMatch: _searchQuery.isNotEmpty &&
-                  student['name'].toString().toLowerCase().contains(_searchQuery.toLowerCase()),
-              cardColor: _studentCardColors[index % _studentCardColors.length], // Cycle through colors
-            );
-          }),
+        if (students.isEmpty)
+          _buildNoStudents(),
+
+        if (students.isNotEmpty)
+          Column(
+            children: studentsToShow.asMap().entries.map((entry) {
+              final index = entry.key;
+              final student = entry.value;
+              return _studentCard(
+                student,
+                index: index,
+              );
+            }).toList(),
+          ),
 
         // Show "See All" or "See Less" button when there are more than 3 students and not searching
-        if (_filteredStudents.length > 3 && _searchQuery.isEmpty)
+        if (students.length > 3 && _searchQuery.isEmpty)
           Container(
             margin: const EdgeInsets.only(top: 8),
             child: Center(
@@ -863,7 +1060,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _showAllStudents ? 'See Less' : 'See All (${_filteredStudents.length})',
+                      _showAllStudents ? 'See Less' : 'See All (${students.length})',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
@@ -883,7 +1080,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
     );
   }
 
-  Widget _buildNoResults() {
+  Widget _buildNoStudents() {
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
@@ -899,7 +1096,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
       ),
       child: Column(
         children: [
-          Icon(Icons.search_off, size: 48, color: Colors.grey[400]),
+          Icon(Icons.people, size: 48, color: Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
             'No students found',
@@ -907,47 +1104,43 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Try searching with a different name or email',
+            _searchQuery.isEmpty
+                ? 'Add your first student using the + button'
+                : 'Try searching with a different name or email',
             style: TextStyle(fontSize: 14, color: Colors.grey[500]),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: _clearSearch,
-            style: OutlinedButton.styleFrom(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              side: BorderSide(color: Color(0xFF7C3AED)),
+          if (_searchQuery.isNotEmpty)
+            OutlinedButton(
+              onPressed: _clearSearch,
+              style: OutlinedButton.styleFrom(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                side: BorderSide(color: Color(0xFF7C3AED)),
+              ),
+              child: Text(
+                'Clear Search',
+                style: TextStyle(color: Color(0xFF7C3AED)),
+              ),
             ),
-            child: Text(
-              'Clear Search',
-              style: TextStyle(color: Color(0xFF7C3AED)),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _studentCard(
-      String name,
-      String lastActive,
-      int avgScore,
-      int quizzes,
-      String weakTopics,
-      String email,
-      String joinDate,
-      String status, {
-        bool isSearchMatch = false,
-        Color? cardColor,
-      }) {
-    // Calculate total time (quizzes * 1.5 hours per quiz)
-    final totalTime = quizzes * 1.5;
+  Widget _studentCard(Student student, {int index = 0}) {
+    final isSearchMatch = _searchQuery.isNotEmpty &&
+        (student.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+            student.email.toLowerCase().contains(_searchQuery.toLowerCase()));
+
+    final cardColor = _studentCardColors[index % _studentCardColors.length];
+    final totalTime = student.quizzesCompleted * 1.5;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: cardColor ?? (isSearchMatch ? Color(0xFFF5F3FF) : Colors.white),
+        color: cardColor,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -967,7 +1160,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
                 radius: 24,
                 backgroundColor: Color(0xFFF5F3FF),
                 child: Text(
-                  name.substring(0, 1),
+                  student.name.substring(0, 1),
                   style: TextStyle(
                     color: Color(0xFF7C3AED),
                     fontWeight: FontWeight.bold,
@@ -984,7 +1177,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            name,
+                            student.name,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
@@ -992,48 +1185,40 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
                             ),
                           ),
                         ),
-                        if (isSearchMatch)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Color(0xFF7C3AED),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text(
-                              'MATCH',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
+                        IconButton(
+                          icon: Icon(Icons.delete, color: Colors.red, size: 20),
+                          onPressed: () => _deleteStudent(student.id, student.name),
+                          tooltip: 'Delete Student',
+                        ),
                       ],
                     ),
                     Text(
-                      email,
+                      student.email,
                       style: TextStyle(color: Colors.grey[600], fontSize: 12),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
                         Text(
-                          'Joined $joinDate',
+                          'Joined ${student.joinDate.year}-${student.joinDate.month.toString().padLeft(2, '0')}',
                           style: TextStyle(color: Colors.grey[500], fontSize: 11),
                         ),
                         const SizedBox(width: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: status == 'Active' ? Colors.green[50] : Colors.orange[50],
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            status,
-                            style: TextStyle(
-                              color: status == 'Active' ? Colors.green[700] : Colors.orange[700],
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                        GestureDetector(
+                          onTap: () => _toggleStudentStatus(student),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: student.status == 'Active' ? Colors.green[50] : Colors.orange[50],
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              student.status,
+                              style: TextStyle(
+                                color: student.status == 'Active' ? Colors.green[700] : Colors.orange[700],
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
@@ -1050,13 +1235,16 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Avg Score
-              Expanded(
-                child: _simpleMetricBox(
-                  title: 'Avg Score',
-                  value: '$avgScore%',
-                  icon: Icons.bar_chart,
-                  score: avgScore,
+              // Avg Score (clickable to update)
+              GestureDetector(
+                onTap: () => _updateStudentScore(student),
+                child: Expanded(
+                  child: _simpleMetricBox(
+                    title: 'Avg Score',
+                    value: '${student.avgScore}%',
+                    icon: Icons.bar_chart,
+                    score: student.avgScore,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1065,9 +1253,9 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
               Expanded(
                 child: _simpleMetricBox(
                   title: 'Quizzes',
-                  value: '$quizzes',
+                  value: '${student.quizzesCompleted}',
                   icon: Icons.quiz,
-                  score: quizzes,
+                  score: student.quizzesCompleted,
                 ),
               ),
               const SizedBox(width: 8),
@@ -1083,15 +1271,18 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
               ),
               const SizedBox(width: 8),
 
-              // Weak Topics
-              Expanded(
-                child: _simpleMetricBox(
-                  title: 'Weak Topics',
-                  value: weakTopics == 'None' ? '0' : weakTopics.split(', ').length.toString(),
-                  icon: weakTopics == 'None' ? Icons.star : Icons.warning,
-                  score: weakTopics == 'None' ? 100 : 0,
-                  isWeakTopics: true,
-                  weakTopicsList: weakTopics,
+              // Weak Topics (clickable to update)
+              GestureDetector(
+                onTap: () => _updateWeakTopics(student),
+                child: Expanded(
+                  child: _simpleMetricBox(
+                    title: 'Weak Topics',
+                    value: student.weakTopics == 'None' ? '0' : student.weakTopics.split(', ').length.toString(),
+                    icon: student.weakTopics == 'None' ? Icons.star : Icons.warning,
+                    score: student.weakTopics == 'None' ? 100 : 0,
+                    isWeakTopics: true,
+                    weakTopicsList: student.weakTopics,
+                  ),
                 ),
               ),
             ],
@@ -1105,10 +1296,7 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
             children: [
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    // View Details action
-                    print('View details for $name');
-                  },
+                  onPressed: () => _updateStudentScore(student),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white, // WHITE BACKGROUND
                     foregroundColor: Color(0xFF7C3AED), // Purple text and icon
@@ -1119,9 +1307,9 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
                     side: BorderSide(color: Color(0xFF7C3AED), width: 1.5), // Purple border
                     elevation: 0, // No shadow
                   ),
-                  icon: Icon(Icons.visibility, size: 18),
+                  icon: Icon(Icons.edit, size: 18),
                   label: Text(
-                    'View Details',
+                    'Edit Score',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
@@ -1132,20 +1320,21 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    // Notify action
-                    print('Notify $name');
-                  },
+                  onPressed: () => _toggleStudentStatus(student),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Color(0xFF7C3AED), // Purple background
+                    backgroundColor: student.status == 'Active' ? Colors.orange : Color(0xFF7C3AED),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  icon: Icon(Icons.notifications, size: 18, color: Colors.white),
-                  label: const Text(
-                    'Notify',
+                  icon: Icon(
+                    student.status == 'Active' ? Icons.pause : Icons.play_arrow,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                  label: Text(
+                    student.status == 'Active' ? 'Deactivate' : 'Activate',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
@@ -1268,52 +1457,83 @@ class _MonitorStudentsPageState extends State<MonitorStudentsPage> {
 
   // ================= Class Insights =================
   Widget _buildClassInsights() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
+    return StreamBuilder<List<Student>>(
+      stream: _studentService.getStudentsByLecturer(widget.lecturerId),
+      builder: (context, snapshot) {
+        int studentsNeedingHelp = 0;
+        String mostCommonWeakTopic = 'N/A';
+
+        if (snapshot.hasData) {
+          final students = snapshot.data!;
+          studentsNeedingHelp = students.where((s) => s.avgScore < 70).length;
+
+          // Find most common weak topic
+          final topicCounts = <String, int>{};
+          for (var student in students) {
+            if (student.weakTopics != 'None') {
+              final topics = student.weakTopics.split(', ');
+              for (var topic in topics) {
+                final trimmedTopic = topic.trim();
+                if (trimmedTopic.isNotEmpty) {
+                  topicCounts[trimmedTopic] = (topicCounts[trimmedTopic] ?? 0) + 1;
+                }
+              }
+            }
+          }
+
+          if (topicCounts.isNotEmpty) {
+            mostCommonWeakTopic = topicCounts.entries.reduce((a, b) => a.value > b.value ? a : b).key;
+          }
+        }
+
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 5,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Class Insights',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Class Insights',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              _insightItem(
+                Icons.trending_up,
+                'Strong Performance',
+                'Average score increased by 20% over 5 weeks',
+                Color(0xFF16A34A),
+                Color(0xFFDCFCE7),
+              ),
+              const SizedBox(height: 12),
+              _insightItem(
+                Icons.warning,
+                'Need Support',
+                '$studentsNeedingHelp student${studentsNeedingHelp != 1 ? 's' : ''} need${studentsNeedingHelp == 1 ? 's' : ''} additional support',
+                Color(0xFFD97706),
+                Color(0xFFFEF3C7),
+              ),
+              const SizedBox(height: 12),
+              _insightItem(
+                Icons.bar_chart,
+                'Most Common Weak Topics',
+                '$mostCommonWeakTopic requires more attention – consider adding materials',
+                Color(0xFF7C3AED),
+                Color(0xFFF5F3FF),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          _insightItem(
-            Icons.trending_up,
-            'Strong Performance',
-            'Average score increased by 20% over 5 weeks',
-            Color(0xFF16A34A),
-            Color(0xFFDCFCE7),
-          ),
-          const SizedBox(height: 12),
-          _insightItem(
-            Icons.warning,
-            'Need Support',
-            '${_allStudents.where((s) => s['avgScore'] < 70).length} student${_allStudents.where((s) => s['avgScore'] < 70).length != 1 ? 's' : ''} need${_allStudents.where((s) => s['avgScore'] < 70).length == 1 ? 's' : ''} additional support',
-            Color(0xFFD97706),
-            Color(0xFFFEF3C7),
-          ),
-          const SizedBox(height: 12),
-          _insightItem(
-            Icons.bar_chart,
-            'Most Common Weak Topics',
-            'Physics requires more attention – consider adding materials',
-            Color(0xFF7C3AED),
-            Color(0xFFF5F3FF),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 

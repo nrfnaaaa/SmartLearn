@@ -243,3 +243,87 @@ class AudioLecture {
     );
   }
 }
+
+// In your models.dart file, add:
+
+class Student {
+  final String id;
+  final String name;
+  final String email;
+  final String department;
+  final DateTime joinDate;
+  final String status; // 'Active' or 'Inactive'
+  final int avgScore;
+  final int quizzesCompleted;
+  final String weakTopics; // Comma-separated topics
+  final String lastActive; // e.g., '2h ago', '1d ago'
+  final String? profileImageUrl;
+  final String lecturerId; // ID of the lecturer who owns this student
+
+  Student({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.department,
+    required this.joinDate,
+    required this.status,
+    required this.avgScore,
+    required this.quizzesCompleted,
+    required this.weakTopics,
+    required this.lastActive,
+    this.profileImageUrl,
+    required this.lecturerId,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'email': email,
+      'department': department,
+      'joinDate': joinDate.toIso8601String(),
+      'status': status,
+      'avgScore': avgScore,
+      'quizzesCompleted': quizzesCompleted,
+      'weakTopics': weakTopics,
+      'lastActive': lastActive,
+      'profileImageUrl': profileImageUrl,
+      'lecturerId': lecturerId,
+    };
+  }
+
+  factory Student.fromMap(Map<String, dynamic> data) {
+    return Student(
+      id: data['id'] ?? '',
+      name: data['name'] ?? '',
+      email: data['email'] ?? '',
+      department: data['department'] ?? '',
+      joinDate: DateTime.tryParse(data['joinDate'] ?? '') ?? DateTime.now(),
+      status: data['status'] ?? 'Active',
+      avgScore: data['avgScore'] ?? 0,
+      quizzesCompleted: data['quizzesCompleted'] ?? 0,
+      weakTopics: data['weakTopics'] ?? '',
+      lastActive: data['lastActive'] ?? '',
+      profileImageUrl: data['profileImageUrl'],
+      lecturerId: data['lecturerId'] ?? '',
+    );
+  }
+
+  factory Student.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Student(
+      id: doc.id,
+      name: data['name'] ?? '',
+      email: data['email'] ?? '',
+      department: data['department'] ?? '',
+      joinDate: (data['joinDate'] as Timestamp).toDate(),
+      status: data['status'] ?? 'Active',
+      avgScore: data['avgScore']?.toInt() ?? 0,
+      quizzesCompleted: data['quizzesCompleted']?.toInt() ?? 0,
+      weakTopics: data['weakTopics'] ?? '',
+      lastActive: data['lastActive'] ?? '',
+      profileImageUrl: data['profileImageUrl'],
+      lecturerId: data['lecturerId'] ?? '',
+    );
+  }
+}

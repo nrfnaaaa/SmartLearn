@@ -440,7 +440,9 @@ class LecturerDashboard extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => MonitorStudentsPage(),
+        builder: (_) => MonitorStudentsPage(
+          lecturerId: user.uid, // Pass the lecturer's user ID
+        ),
       ),
     );
   }

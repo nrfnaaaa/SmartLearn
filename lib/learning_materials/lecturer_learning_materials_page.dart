@@ -1,23 +1,28 @@
 // lib/lecturer_learning_materials_page.dart
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'models.dart';
 
 class LecturerLearningMaterialsPage extends StatefulWidget {
   final List<LearningMaterial> materials;
   final Function(LearningMaterial) onUpload;
   final Function(String) onDelete;
-  final Function(String) onNavigate; // ADDED: For navigation support
+  final Function(String) onNavigate;
   final VoidCallback onBack;
   final VoidCallback? onLogout;
+  final String currentUserId; // Added: current user ID
+  final String currentUserName; // Added: current user name
 
   const LecturerLearningMaterialsPage({
     super.key,
     required this.materials,
     required this.onUpload,
     required this.onDelete,
-    required this.onNavigate, // ADDED
+    required this.onNavigate,
     required this.onBack,
     this.onLogout,
+    required this.currentUserId, // Added
+    required this.currentUserName, // Added
   });
 
   @override
@@ -31,8 +36,29 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
   // Form state variables
   String _title = '';
   String _category = 'Mathematics';
-  String _size = '';
+  String _size = '0 MB';
   int _chapters = 0;
+  String _materialType = 'PDF';
+
+  // Category options
+  final List<String> _categories = [
+    'Mathematics',
+    'Computer Science',
+    'Physics',
+    'Chemistry',
+    'Biology',
+    'English',
+    'History',
+    'Geography',
+    'Economics',
+    'Business'
+  ];
+
+  // Material type options
+  final List<String> _materialTypes = ['PDF', 'DOC', 'PPT', 'ZIP', 'Other'];
+
+  // Size options
+  final List<String> _sizeOptions = ['0-5 MB', '5-10 MB', '10-20 MB', '20-50 MB', '50+ MB'];
 
   Color _getCategoryColor(String category) {
     final colors = {
@@ -42,39 +68,85 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
       'Chemistry': const Color(0xFFFFF7ED),
       'Biology': const Color(0xFFFDF2F8),
       'English': const Color(0xFFEEF2FF),
+      'History': const Color(0xFFFEF3C7),
+      'Geography': const Color(0xFFDCFCE7),
+      'Economics': const Color(0xFFFCE7F3),
+      'Business': const Color(0xFFE0E7FF),
     };
     return colors[category] ?? Colors.grey[100]!;
   }
 
   void _handleSubmit() {
     if (_formKey.currentState!.validate()) {
+      _formKey.currentState!.save();
+
       final material = LearningMaterial(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         title: _title,
         category: _category,
-        type: 'PDF',
+        type: _materialType,
         size: _size,
         chapters: _chapters,
-        uploadDate: '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}',
+        uploadDate: Timestamp.now(),
         downloads: 0,
-        uploadedBy: 'Dr. Sarah Wong',
+        uploadedBy: widget.currentUserName,
+        uploadedById: widget.currentUserId,
       );
 
       widget.onUpload(material);
+
+      // Reset form
       _formKey.currentState!.reset();
       setState(() {
         _showUploadForm = false;
-        // Reset local state variables
         _title = '';
         _category = 'Mathematics';
-        _size = '';
+        _size = '0-5 MB';
         _chapters = 0;
+        _materialType = 'PDF';
       });
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Material uploaded successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
     }
+  }
+
+  // Calculate this month's uploads
+  int _getThisMonthUploads() {
+    final now = DateTime.now();
+    final currentMonth = now.month;
+    final currentYear = now.year;
+
+    return widget.materials.where((material) {
+      final uploadDate = material.uploadDate.toDate();
+      return uploadDate.month == currentMonth && uploadDate.year == currentYear;
+    }).length;
+  }
+
+  // Get most popular category
+  String _getMostPopularCategory() {
+    if (widget.materials.isEmpty) return 'N/A';
+
+    final categoryCounts = <String, int>{};
+    for (var material in widget.materials) {
+      categoryCounts[material.category] = (categoryCounts[material.category] ?? 0) + 1;
+    }
+
+    final mostPopular = categoryCounts.entries.reduce((a, b) => a.value > b.value ? a : b);
+    return mostPopular.key;
   }
 
   @override
   Widget build(BuildContext context) {
+    final totalDownloads = widget.materials.fold(0, (sum, m) => sum + m.downloads);
+    final thisMonthUploads = _getThisMonthUploads();
+    final mostPopularCategory = _getMostPopularCategory();
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -100,7 +172,6 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
             ),
         ],
       ),
-      // ADDED: Bottom Navigation Bar
       bottomNavigationBar: _buildBottomNavigation(),
       body: SingleChildScrollView(
         child: Column(
@@ -141,9 +212,9 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
-                                _showUploadForm ? Icons.close : Icons.add,
-                                color: Colors.white,
-                                size: 24
+                              _showUploadForm ? Icons.close : Icons.cloud_upload,
+                              color: Colors.white,
+                              size: 24,
                             ),
                             const SizedBox(width: 8),
                             Text(
@@ -191,11 +262,152 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
                               ),
                             ),
                             const SizedBox(height: 16),
-                            // Simple placeholder form fields for the example
-                            // In real usage, you'd have your TextFormFields here
-                            // mapped to _title, _category, etc.
-                            const Center(child: Text("Form fields would go here...")),
+
+                            // Title Field
+                            TextFormField(
+                              decoration: InputDecoration(
+                                labelText: 'Material Title',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                prefixIcon: const Icon(Icons.title),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Please enter a title';
+                                }
+                                if (value.length < 3) {
+                                  return 'Title must be at least 3 characters';
+                                }
+                                return null;
+                              },
+                              onSaved: (value) => _title = value!,
+                            ),
+
                             const SizedBox(height: 16),
+
+                            // Category Dropdown
+                            DropdownButtonFormField<String>(
+                              decoration: InputDecoration(
+                                labelText: 'Category',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                prefixIcon: const Icon(Icons.category),
+                              ),
+                              value: _category,
+                              items: _categories.map((category) {
+                                return DropdownMenuItem(
+                                  value: category,
+                                  child: Text(category),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setState(() {
+                                  _category = value!;
+                                });
+                              },
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Please select a category';
+                                }
+                                return null;
+                              },
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            Row(
+                              children: [
+                                // Material Type Dropdown
+                                Expanded(
+                                  child: DropdownButtonFormField<String>(
+                                    decoration: InputDecoration(
+                                      labelText: 'File Type',
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      prefixIcon: const Icon(Icons.insert_drive_file),
+                                    ),
+                                    value: _materialType,
+                                    items: _materialTypes.map((type) {
+                                      return DropdownMenuItem(
+                                        value: type,
+                                        child: Text(type),
+                                      );
+                                    }).toList(),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _materialType = value!;
+                                      });
+                                    },
+                                  ),
+                                ),
+
+                                const SizedBox(width: 16),
+
+                                // Chapters Field
+                                Expanded(
+                                  child: TextFormField(
+                                    decoration: InputDecoration(
+                                      labelText: 'Chapters',
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      prefixIcon: const Icon(Icons.list),
+                                    ),
+                                    keyboardType: TextInputType.number,
+                                    initialValue: _chapters.toString(),
+                                    validator: (value) {
+                                      if (value == null || value.isEmpty) {
+                                        return 'Enter number of chapters';
+                                      }
+                                      final chapters = int.tryParse(value);
+                                      if (chapters == null || chapters < 0) {
+                                        return 'Enter a valid number';
+                                      }
+                                      return null;
+                                    },
+                                    onSaved: (value) => _chapters = int.parse(value!),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // Size Dropdown
+                            DropdownButtonFormField<String>(
+                              decoration: InputDecoration(
+                                labelText: 'File Size',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                prefixIcon: const Icon(Icons.storage),
+                              ),
+                              value: _size,
+                              items: _sizeOptions.map((size) {
+                                return DropdownMenuItem(
+                                  value: size,
+                                  child: Text(size),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setState(() {
+                                  _size = value!;
+                                });
+                              },
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Please select file size';
+                                }
+                                return null;
+                              },
+                            ),
+
+                            const SizedBox(height: 24),
+
+                            // Submit Button
                             SizedBox(
                               width: double.infinity,
                               child: ElevatedButton(
@@ -207,7 +419,10 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
-                                child: const Text('Confirm Upload'),
+                                child: const Text(
+                                  'Confirm Upload',
+                                  style: TextStyle(fontSize: 16),
+                                ),
                               ),
                             ),
                           ],
@@ -221,93 +436,222 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Uploaded Materials (${widget.materials.length})',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[900],
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'My Materials (${widget.materials.length})',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[900],
+                            ),
+                          ),
+                          if (widget.materials.isNotEmpty)
+                            Text(
+                              'Total Downloads: $totalDownloads',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 16),
-                      ...widget.materials.map((material) {
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
+
+                      if (widget.materials.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(40),
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [_getCategoryColor(material.category), Color.alphaBlend(const Color(0xCC000000), _getCategoryColor(material.category))],
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                            ),
+                            color: Colors.grey[50],
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          padding: const EdgeInsets.all(20),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Column(
                             children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(Icons.description, color: Color(0xFF666666)),
+                              Icon(
+                                Icons.folder_open,
+                                size: 60,
+                                color: Colors.grey[400],
                               ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      material.title,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.grey[900],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 4,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            material.category,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: Color(0xFF666666),
-                                            ),
-                                          ),
-                                        ),
-                                        const Text('•', style: TextStyle(color: Color(0xFF666666))),
-                                        Text('${material.chapters} ch', style: const TextStyle(color: Color(0xFF666666))),
-                                        const Text('•', style: TextStyle(color: Color(0xFF666666))),
-                                        Text(material.size, style: const TextStyle(color: Color(0xFF666666))),
-                                      ],
-                                    ),
-                                  ],
+                              const SizedBox(height: 16),
+                              Text(
+                                'No materials uploaded yet',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.grey[600],
                                 ),
                               ),
-                              IconButton(
-                                icon: const Icon(Icons.delete, color: Colors.red),
-                                onPressed: () => widget.onDelete(material.id),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Click "Upload New Material" to add your first material',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey[500],
+                                ),
                               ),
                             ],
                           ),
-                        );
-                      }),
+                        )
+                      else
+                        ...widget.materials.map((material) {
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  _getCategoryColor(material.category),
+                                  Color.alphaBlend(const Color(0xCC000000), _getCategoryColor(material.category))
+                                ],
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            padding: const EdgeInsets.all(20),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    _getMaterialIcon(material.type),
+                                    color: const Color(0xFF666666),
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        material.title,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.grey[900],
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              material.category,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF666666),
+                                              ),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              material.type,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF666666),
+                                              ),
+                                            ),
+                                          ),
+                                          const Text('•', style: TextStyle(color: Color(0xFF666666))),
+                                          Text('${material.chapters} ch', style: const TextStyle(color: Color(0xFF666666))),
+                                          const Text('•', style: TextStyle(color: Color(0xFF666666))),
+                                          Text(material.size, style: const TextStyle(color: Color(0xFF666666))),
+                                          const Text('•', style: TextStyle(color: Color(0xFF666666))),
+                                          Text('${material.downloads} downloads', style: const TextStyle(color: Color(0xFF666666))),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Uploaded on ${material.formattedDate}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF666666),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Column(
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.delete, color: Colors.red),
+                                      onPressed: () {
+                                        showDialog(
+                                          context: context,
+                                          builder: (context) => AlertDialog(
+                                            title: const Text('Delete Material'),
+                                            content: const Text('Are you sure you want to delete this material? This action cannot be undone.'),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(context),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              TextButton(
+                                                onPressed: () {
+                                                  widget.onDelete(material.id);
+                                                  Navigator.pop(context);
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      content: const Text('Material deleted successfully'),
+                                                      backgroundColor: Colors.red,
+                                                    ),
+                                                  );
+                                                },
+                                                child: const Text(
+                                                  'Delete',
+                                                  style: TextStyle(color: Colors.red),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      '${material.downloads}',
+                                      style: const TextStyle(
+                                        color: Color(0xFF2563EB),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const Text(
+                                      'downloads',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: Color(0xFF666666),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
                     ],
                   ),
 
                   const SizedBox(height: 24),
 
-                  // Upload Statistics (FIXED OVERFLOW HERE)
+                  // Upload Statistics
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -337,7 +681,6 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           crossAxisCount: 2,
-                          // FIX: Changed from 2.0 to 1.5 to provide more vertical height
                           childAspectRatio: 1.5,
                           crossAxisSpacing: 16,
                           mainAxisSpacing: 16,
@@ -347,26 +690,28 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
                               '${widget.materials.length}',
                               const Color(0xFFEFF6FF),
                               const Color(0xFF2563EB),
+                              Icons.folder,
                             ),
                             _buildStatCard(
                               'Total Downloads',
-                              '${widget.materials.fold(0, (sum, m) => sum + m.downloads)}',
+                              '$totalDownloads',
                               const Color(0xFFF0FDF4),
                               const Color(0xFF16A34A),
+                              Icons.download,
                             ),
                             _buildStatCard(
                               'Most Popular',
-                              widget.materials.isNotEmpty
-                                  ? widget.materials.reduce((a, b) => a.downloads > b.downloads ? a : b).category
-                                  : 'N/A',
+                              mostPopularCategory,
                               const Color(0xFFF5F3FF),
                               const Color(0xFF8B5CF6),
+                              Icons.trending_up,
                             ),
                             _buildStatCard(
                               'This Month',
-                              '3 uploads',
+                              '$thisMonthUploads uploads',
                               const Color(0xFFFFF7ED),
                               const Color(0xFFEA580C),
+                              Icons.calendar_today,
                             ),
                           ],
                         ),
@@ -382,8 +727,26 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
     );
   }
 
-  // Helper widget for Stats (FIXED INTERNAL LAYOUT)
-  Widget _buildStatCard(String title, String value, Color bgColor, Color valueColor) {
+  // Helper function to get material icon based on type
+  IconData _getMaterialIcon(String type) {
+    switch (type.toLowerCase()) {
+      case 'pdf':
+        return Icons.picture_as_pdf;
+      case 'doc':
+      case 'docx':
+        return Icons.description;
+      case 'ppt':
+      case 'pptx':
+        return Icons.slideshow;
+      case 'zip':
+        return Icons.archive;
+      default:
+        return Icons.insert_drive_file;
+    }
+  }
+
+  // Helper widget for Stats
+  Widget _buildStatCard(String title, String value, Color bgColor, Color valueColor, IconData icon) {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -396,26 +759,37 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min, // Packs content tightly
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Flexible(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: Colors.grey[700],
-                fontSize: 14,
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: valueColor,
+                ),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: Colors.grey[700],
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
                 value,
                 style: TextStyle(
                   color: valueColor,
@@ -423,14 +797,14 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
                   fontWeight: FontWeight.bold,
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  // ADDED: Bottom Navigation Builder
+  // Bottom Navigation Builder
   Widget _buildBottomNavigation() {
     return Container(
       decoration: BoxDecoration(
@@ -449,16 +823,16 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _buildNavItem(
-            icon: Icons.analytics,
-            label: 'Home',
+            icon: Icons.dashboard,
+            label: 'Dashboard',
             isActive: false,
             onTap: () => widget.onNavigate('home'),
           ),
           _buildNavItem(
             icon: Icons.cloud_upload,
             label: 'Upload',
-            isActive: true, // Active for this page
-            onTap: () {}, // Already here
+            isActive: true,
+            onTap: () {},
           ),
           _buildNavItem(
             icon: Icons.people,
@@ -477,7 +851,7 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
     );
   }
 
-  // ADDED: Navigation Item Helper
+  // Navigation Item Helper
   Widget _buildNavItem({
     required IconData icon,
     required String label,
@@ -493,7 +867,7 @@ class _LecturerLearningMaterialsPageState extends State<LecturerLearningMaterial
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: isActive ? const Color(0xFFEFF6FF) : Colors.grey[100], // Adjusted color to match Blue theme
+              color: isActive ? const Color(0xFFEFF6FF) : Colors.grey[100],
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(

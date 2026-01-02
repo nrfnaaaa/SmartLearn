@@ -29,9 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
           : '${_usernameController.text.trim()}@unimas.my';
 
   Future<void> _login() async {
-    if (_usernameController.text
-        .trim()
-        .isEmpty || _passwordController.text.isEmpty) {
+    if (_usernameController.text.trim().isEmpty || _passwordController.text.isEmpty) {
       _showErrorPopup('Please enter username and password');
       return;
     }
@@ -50,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (appUser.isLecturer) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => LecturerMain(user: appUser)),
+          MaterialPageRoute(builder: (_) => LecturerMain(initialUser: appUser)), // Updated
         );
       } else {
         Navigator.pushReplacement(

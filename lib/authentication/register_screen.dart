@@ -64,7 +64,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (appUser.role.toLowerCase() == 'lecturer') {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => LecturerMain(user: appUser)),
+          MaterialPageRoute(builder: (_) => LecturerMain(initialUser: appUser)),
         );
       } else {
         Navigator.pushReplacement(

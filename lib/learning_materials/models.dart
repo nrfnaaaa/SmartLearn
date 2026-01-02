@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class LearningMaterial {
   final String id;
   final String title;
@@ -5,9 +7,10 @@ class LearningMaterial {
   final String type;
   final String size;
   final int chapters;
-  final String uploadDate;
+  final Timestamp uploadDate; // Change from String to Timestamp
   final int downloads;
   final String uploadedBy;
+  final String uploadedById; // Add user ID for filtering
 
   LearningMaterial({
     required this.id,
@@ -19,12 +22,11 @@ class LearningMaterial {
     required this.uploadDate,
     required this.downloads,
     required this.uploadedBy,
+    required this.uploadedById, // Added
   });
 
-  // Convert to Map for Firestore
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'title': title,
       'category': category,
       'type': type,
@@ -33,47 +35,32 @@ class LearningMaterial {
       'uploadDate': uploadDate,
       'downloads': downloads,
       'uploadedBy': uploadedBy,
+      'uploadedById': uploadedById, // Added
     };
   }
 
-  // Create from Firestore document
   factory LearningMaterial.fromMap(Map<String, dynamic> data, String id) {
     return LearningMaterial(
       id: id,
       title: data['title'] ?? '',
       category: data['category'] ?? '',
-      type: data['type'] ?? '',
-      size: data['size'] ?? '',
+      type: data['type'] ?? 'PDF',
+      size: data['size'] ?? '0 MB',
       chapters: data['chapters'] ?? 0,
-      uploadDate: data['uploadDate'] ?? '',
+      uploadDate: data['uploadDate'] ?? Timestamp.now(),
       downloads: data['downloads'] ?? 0,
       uploadedBy: data['uploadedBy'] ?? '',
+      uploadedById: data['uploadedById'] ?? '', // Added
     );
   }
 
-  // Copy with method for immutability
-  LearningMaterial copyWith({
-    String? id,
-    String? title,
-    String? category,
-    String? type,
-    String? size,
-    int? chapters,
-    String? uploadDate,
-    int? downloads,
-    String? uploadedBy,
-  }) {
-    return LearningMaterial(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      category: category ?? this.category,
-      type: type ?? this.type,
-      size: size ?? this.size,
-      chapters: chapters ?? this.chapters,
-      uploadDate: uploadDate ?? this.uploadDate,
-      downloads: downloads ?? this.downloads,
-      uploadedBy: uploadedBy ?? this.uploadedBy,
-    );
+  String get formattedDate {
+    try {
+      final date = uploadDate.toDate();
+      return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    } catch (e) {
+      return 'Unknown date';
+    }
   }
 }
 
@@ -81,8 +68,12 @@ class AppUser {
   final String uid;
   final String fullName;
   final String email;
-  final String role; // Only 'lecturer' or 'student'
+  final String role; // "Lecturer" or "Student"
   final bool profileComplete;
+  final int materialsCount;
+  final int questionsCount;
+  final int studentsCount;
+  final String? department;
 
   AppUser({
     required this.uid,
@@ -90,20 +81,26 @@ class AppUser {
     required this.email,
     required this.role,
     required this.profileComplete,
+    this.materialsCount = 0,
+    this.questionsCount = 0,
+    this.studentsCount = 0,
+    this.department,
   });
 
-  // Fixed factory constructor
   factory AppUser.fromMap(Map<String, dynamic> data) {
     return AppUser(
       uid: data['uid'] ?? '',
       fullName: data['fullName'] ?? '',
       email: data['email'] ?? '',
-      role: data['role'] ?? 'student', // Default to 'student'
-      profileComplete: data['profileComplete'] ?? false,
+      role: data['role'] ?? 'student',
+      profileComplete: data['profileComplete'] ?? false, // Make sure this is included
+      materialsCount: data['materialsCount'] ?? 0,
+      questionsCount: data['questionsCount'] ?? 0,
+      studentsCount: data['studentsCount'] ?? 0,
+      department: data['department'],
     );
   }
 
-  // Convert to Map for Firestore
   Map<String, dynamic> toMap() {
     return {
       'uid': uid,
@@ -111,16 +108,24 @@ class AppUser {
       'email': email,
       'role': role,
       'profileComplete': profileComplete,
+      'materialsCount': materialsCount,
+      'questionsCount': questionsCount,
+      'studentsCount': studentsCount,
+      'department': department,
     };
   }
 
-  // Copy with method for immutability
+  // Add copyWith method
   AppUser copyWith({
     String? uid,
     String? fullName,
     String? email,
     String? role,
     bool? profileComplete,
+    int? materialsCount,
+    int? questionsCount,
+    int? studentsCount,
+    String? department,
   }) {
     return AppUser(
       uid: uid ?? this.uid,
@@ -128,20 +133,15 @@ class AppUser {
       email: email ?? this.email,
       role: role ?? this.role,
       profileComplete: profileComplete ?? this.profileComplete,
+      materialsCount: materialsCount ?? this.materialsCount,
+      questionsCount: questionsCount ?? this.questionsCount,
+      studentsCount: studentsCount ?? this.studentsCount,
+      department: department ?? this.department,
     );
   }
 
-  // Check if user is lecturer
   bool get isLecturer => role.toLowerCase() == 'lecturer';
-
-  // Check if user is student
   bool get isStudent => role.toLowerCase() == 'student';
-
-  // Validate role (only lecturer or student allowed)
-  static bool isValidRole(String role) {
-    final lowerRole = role.toLowerCase();
-    return lowerRole == 'lecturer' || lowerRole == 'student';
-  }
 }
 
 class VideoResource {
@@ -149,11 +149,11 @@ class VideoResource {
   final String title;
   final String duration;
   final String views;
-  final String? url; // Optional video URL
-  final String? thumbnail; // Optional thumbnail URL
-  final String? description; // Optional description
-  final String? category; // Optional category
-  final DateTime? uploadDate; // Optional upload date
+  final String? url;
+  final String? thumbnail;
+  final String? description;
+  final String? category;
+  final DateTime? uploadDate;
 
   VideoResource({
     required this.title,
@@ -167,7 +167,6 @@ class VideoResource {
     this.uploadDate,
   });
 
-  // Convert to Map
   Map<String, dynamic> toMap() {
     return {
       'title': title,
@@ -181,7 +180,6 @@ class VideoResource {
     };
   }
 
-  // Create from Map
   factory VideoResource.fromMap(Map<String, dynamic> data, String id) {
     return VideoResource(
       id: id,
@@ -197,31 +195,6 @@ class VideoResource {
           : null,
     );
   }
-
-  // Copy with method
-  VideoResource copyWith({
-    String? id,
-    String? title,
-    String? duration,
-    String? views,
-    String? url,
-    String? thumbnail,
-    String? description,
-    String? category,
-    DateTime? uploadDate,
-  }) {
-    return VideoResource(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      duration: duration ?? this.duration,
-      views: views ?? this.views,
-      url: url ?? this.url,
-      thumbnail: thumbnail ?? this.thumbnail,
-      description: description ?? this.description,
-      category: category ?? this.category,
-      uploadDate: uploadDate ?? this.uploadDate,
-    );
-  }
 }
 
 class AudioLecture {
@@ -229,10 +202,10 @@ class AudioLecture {
   final String title;
   final int episodes;
   final String duration;
-  final String? description; // Optional description
-  final String? speaker; // Optional speaker name
-  final String? coverImage; // Optional cover image URL
-  final List<String>? tags; // Optional tags
+  final String? description;
+  final String? speaker;
+  final String? coverImage;
+  final List<String>? tags;
 
   AudioLecture({
     required this.title,
@@ -245,7 +218,6 @@ class AudioLecture {
     this.tags,
   });
 
-  // Convert to Map
   Map<String, dynamic> toMap() {
     return {
       'title': title,
@@ -258,7 +230,6 @@ class AudioLecture {
     };
   }
 
-  // Create from Map
   factory AudioLecture.fromMap(Map<String, dynamic> data, String id) {
     return AudioLecture(
       id: id,
@@ -268,32 +239,7 @@ class AudioLecture {
       description: data['description'],
       speaker: data['speaker'],
       coverImage: data['coverImage'],
-      tags: data['tags'] != null
-          ? List<String>.from(data['tags'])
-          : null,
-    );
-  }
-
-  // Copy with method
-  AudioLecture copyWith({
-    String? id,
-    String? title,
-    int? episodes,
-    String? duration,
-    String? description,
-    String? speaker,
-    String? coverImage,
-    List<String>? tags,
-  }) {
-    return AudioLecture(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      episodes: episodes ?? this.episodes,
-      duration: duration ?? this.duration,
-      description: description ?? this.description,
-      speaker: speaker ?? this.speaker,
-      coverImage: coverImage ?? this.coverImage,
-      tags: tags ?? this.tags,
+      tags: data['tags'] != null ? List<String>.from(data['tags']) : null,
     );
   }
 }

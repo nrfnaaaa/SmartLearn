@@ -5,18 +5,12 @@ import 'package:se_lab_project/profile/lecturer_profile_screen.dart';
 
 class LecturerDashboard extends StatelessWidget {
   final AppUser user;
-  final int materialsCount;
-  final int questionsCount;
-  final int studentsCount;
   final Function(String) onNavigate;
   final VoidCallback onLogout;
 
   const LecturerDashboard({
     super.key,
     required this.user,
-    required this.materialsCount,
-    required this.questionsCount,
-    required this.studentsCount,
     required this.onNavigate,
     required this.onLogout,
   });
@@ -96,7 +90,7 @@ class LecturerDashboard extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              user.role,
+                              user.department ?? 'Lecturer',
                               style: TextStyle(
                                 color: Colors.white.withAlpha(230),
                                 fontSize: 14,
@@ -128,7 +122,7 @@ class LecturerDashboard extends StatelessWidget {
                             child: _buildStatCard(
                               icon: Icons.people,
                               label: 'Students',
-                              value: studentsCount.toString(),
+                              value: user.studentsCount.toString(),
                             ),
                           ),
                         ),
@@ -139,7 +133,7 @@ class LecturerDashboard extends StatelessWidget {
                             child: _buildStatCard(
                               icon: Icons.description,
                               label: 'Materials',
-                              value: materialsCount.toString(),
+                              value: user.materialsCount.toString(),
                             ),
                           ),
                         ),
@@ -148,7 +142,7 @@ class LecturerDashboard extends StatelessWidget {
                           child: _buildStatCard(
                             icon: Icons.quiz,
                             label: 'Questions',
-                            value: questionsCount.toString(),
+                            value: user.questionsCount.toString(),
                           ),
                         ),
                       ],
@@ -446,14 +440,17 @@ class LecturerDashboard extends StatelessWidget {
   }
 
   void _navigateToProfile(BuildContext context) {
+    print('Dashboard: Navigating to profile');
+    print('Dashboard: User fullName: ${user.fullName}');
+    print('Dashboard: User email: ${user.email}');
+    print('Dashboard: User materialsCount: ${user.materialsCount}');
+    print('Dashboard: User profileComplete: ${user.profileComplete}');
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => LecturerProfileScreen(
           user: user,
-          materialsCount: materialsCount,
-          questionsCount: questionsCount,
-          studentsCount: studentsCount,
           onLogout: onLogout,
         ),
       ),

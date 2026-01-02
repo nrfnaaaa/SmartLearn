@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:se_lab_project/learning_materials/student_learning_materials_page.dart';
 import 'package:se_lab_project/profile/profile.dart';
 import '../learning_materials/models.dart';
+import '../services/material_service.dart'; // Import the service
 
 class HomeScreenStudent extends StatefulWidget {
-  final AppUser user; // Changed from String userEmail to AppUser user
+  final AppUser user;
 
   const HomeScreenStudent({
     Key? key,
-    required this.user, // Changed parameter name
+    required this.user,
   }) : super(key: key);
 
   @override
@@ -17,8 +19,10 @@ class HomeScreenStudent extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreenStudent> {
   int _currentIndex = 0;
+  final MaterialService _materialService = MaterialService();
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  String get username => widget.user.fullName; // Get from AppUser object
+  String get username => widget.user.fullName;
 
   // ================= NAVIGATION METHODS =================
   void _onBottomNavTapped(int index) {
@@ -46,9 +50,53 @@ class _HomeScreenState extends State<HomeScreenStudent> {
       context,
       MaterialPageRoute(
         builder: (context) => ProfileScreen(
-          user: widget.user, // Pass the entire AppUser object
-          userLevel: 12, // You can store this in state management
-          userPoints: 2450, // You can store this in state management
+          user: widget.user,
+          userLevel: 12,
+          userPoints: 2450,
+        ),
+      ),
+    );
+  }
+
+  // Stream to get all learning materials (for students)
+  Stream<List<LearningMaterial>> get _allMaterialsStream {
+    return _firestore
+        .collection('learning_materials')
+        .orderBy('uploadDate', descending: true)
+        .limit(10) // Limit to 10 most recent materials
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) => LearningMaterial.fromMap(doc.data(), doc.id))
+        .toList());
+  }
+
+  // Stream to get materials count
+  Stream<int> get _materialsCountStream {
+    return _firestore
+        .collection('learning_materials')
+        .snapshots()
+        .map((snapshot) => snapshot.docs.length);
+  }
+
+  // Get popular materials (most downloads)
+  Stream<List<LearningMaterial>> get _popularMaterialsStream {
+    return _firestore
+        .collection('learning_materials')
+        .orderBy('downloads', descending: true)
+        .limit(5) // Top 5 most downloaded
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+        .map((doc) => LearningMaterial.fromMap(doc.data(), doc.id))
+        .toList());
+  }
+
+  void _navigateToLearningMaterials() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LearningMaterialsPage(
+          user: widget.user,
+          onBack: () => Navigator.pop(context),
         ),
       ),
     );
@@ -64,7 +112,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Welcome back,',
                 style: TextStyle(fontSize: 18, color: Colors.white70),
               ),
@@ -76,6 +124,11 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                widget.user.department ?? 'Student',
+                style: TextStyle(fontSize: 14, color: Colors.white70),
               ),
             ],
           ),
@@ -113,8 +166,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             Icon(icon, color: color, size: 28),
             const SizedBox(height: 8),
             Text(label,
-                style:
-                const TextStyle(color: Colors.white70, fontSize: 12)),
+                style: const TextStyle(color: Colors.white70, fontSize: 12)),
             Text(
               value,
               style: const TextStyle(
@@ -154,8 +206,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                   style: const TextStyle(
                       color: Colors.white, fontWeight: FontWeight.bold)),
               Text(subtitle,
-                  style:
-                  const TextStyle(color: Colors.white70, fontSize: 12)),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ],
           ),
         ),
@@ -238,8 +289,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(subject,
-                    style:
-                    const TextStyle(fontWeight: FontWeight.bold)),
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 Text('$difficulty • $date',
                     style: const TextStyle(
@@ -251,8 +301,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text('$score/10',
-                  style:
-                  const TextStyle(fontWeight: FontWeight.bold)),
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 6),
               SizedBox(
                 width: 80,
@@ -260,8 +309,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                   value: score / 10,
                   minHeight: 6,
                   backgroundColor: Colors.grey.shade300,
-                  valueColor: const AlwaysStoppedAnimation(
-                      Color(0xFF6A5ACD)),
+                  valueColor: const AlwaysStoppedAnimation(Color(0xFF6A5ACD)),
                 ),
               ),
             ],
@@ -277,115 +325,159 @@ class _HomeScreenState extends State<HomeScreenStudent> {
       title: 'Learning Materials',
       trailing: 'View All',
       onTrailingTap: _navigateToLearningMaterials,
-      child: Column(
-        children: [
-          buildMaterialTile(
-            color: Colors.orange,
-            bg: const Color(0xFFFFF2E0),
-            title: 'Mathematics Notes',
-            subtitle: '12 chapters',
-            onTap: _navigateToLearningMaterials,
-          ),
-          const SizedBox(height: 12),
-          buildMaterialTile(
-            color: Colors.blue,
-            bg: const Color(0xFFEAF3FF),
-            title: 'Computer Science Notes',
-            subtitle: '15 chapters',
-            onTap: _navigateToLearningMaterials,
-          ),
-        ],
-      ),
-    );
-  }
+      child: StreamBuilder<List<LearningMaterial>>(
+        stream: _popularMaterialsStream,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return Center(child: CircularProgressIndicator());
+          }
 
-  void _navigateToLearningMaterials() {
-    // Sample data for student learning materials
-    List<LearningMaterial> studentMaterials = [
-      LearningMaterial(
-        id: '1',
-        title: 'Calculus Fundamentals',
-        category: 'Mathematics',
-        type: 'PDF',
-        size: '2.4 MB',
-        chapters: 8,
-        uploadDate: '2024-01-15',
-        downloads: 234,
-        uploadedBy: 'Dr. Sarah Wong',
-      ),
-      LearningMaterial(
-        id: '2',
-        title: 'Introduction to Programming',
-        category: 'Computer Science',
-        type: 'PDF',
-        size: '3.1 MB',
-        chapters: 12,
-        uploadDate: '2024-01-10',
-        downloads: 189,
-        uploadedBy: 'Dr. Sarah Wong',
-      ),
-      LearningMaterial(
-        id: '3',
-        title: 'Physics Basics',
-        category: 'Physics',
-        type: 'PDF',
-        size: '4.2 MB',
-        chapters: 6,
-        uploadDate: '2024-01-05',
-        downloads: 156,
-        uploadedBy: 'Dr. Sarah Wong',
-      ),
-    ];
+          if (snapshot.hasError) {
+            return Text('Error loading materials');
+          }
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => LearningMaterialsPage(
-          materials: studentMaterials,
-          user: widget.user, // Pass the AppUser object
-          onBack: () => Navigator.pop(context),
-        ),
+          final materials = snapshot.data ?? [];
+
+          if (materials.isEmpty) {
+            return Column(
+              children: [
+                Icon(Icons.folder_open, size: 60, color: Colors.grey[400]),
+                SizedBox(height: 12),
+                Text('No learning materials available yet',
+                    style: TextStyle(color: Colors.grey[600])),
+              ],
+            );
+          }
+
+          // Show top 2 popular materials
+          final topMaterials = materials.take(2).toList();
+
+          return Column(
+            children: [
+              if (topMaterials.length >= 1)
+                buildMaterialTile(
+                  material: topMaterials[0],
+                  onTap: _navigateToLearningMaterials,
+                ),
+              if (topMaterials.length >= 2) SizedBox(height: 12),
+              if (topMaterials.length >= 2)
+                buildMaterialTile(
+                  material: topMaterials[1],
+                  onTap: _navigateToLearningMaterials,
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget buildMaterialTile({
-    required Color color,
-    required Color bg,
-    required String title,
-    required String subtitle,
+    required LearningMaterial material,
     required VoidCallback onTap,
   }) {
+    final categoryColors = {
+      'Mathematics': Colors.orange,
+      'Computer Science': Colors.blue,
+      'Physics': Colors.red,
+      'Chemistry': Colors.green,
+      'Biology': Colors.purple,
+      'English': Colors.teal,
+    };
+
+    final categoryBgColors = {
+      'Mathematics': Color(0xFFFFF2E0),
+      'Computer Science': Color(0xFFEAF3FF),
+      'Physics': Color(0xFFFFE5E5),
+      'Chemistry': Color(0xFFE6F7E9),
+      'Biology': Color(0xFFF3E6FF),
+      'English': Color(0xFFE6F7F7),
+    };
+
+    final color = categoryColors[material.category] ?? Colors.grey;
+    final bgColor = categoryBgColors[material.category] ?? Colors.grey[100]!;
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration:
-        BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+        BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(14)),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
               decoration:
               BoxDecoration(color: color, shape: BoxShape.circle),
-              child: const Icon(Icons.menu_book, color: Colors.white),
+              child: Icon(_getFileTypeIcon(material.type), color: Colors.white),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style:
-                    const TextStyle(fontWeight: FontWeight.bold)),
-                Text(subtitle,
-                    style:
-                    const TextStyle(color: Colors.black54)),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(material.title,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          material.category,
+                          style: TextStyle(fontSize: 10, color: Colors.grey[700]),
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      Text('${material.chapters} chapters',
+                          style: const TextStyle(color: Colors.black54)),
+                      SizedBox(width: 8),
+                      Text(material.size,
+                          style: const TextStyle(color: Colors.black54)),
+                    ],
+                  ),
+                  SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(Icons.download, size: 12, color: Colors.grey[600]),
+                      SizedBox(width: 4),
+                      Text('${material.downloads} downloads',
+                          style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+                      SizedBox(width: 12),
+                      Icon(Icons.person, size: 12, color: Colors.grey[600]),
+                      SizedBox(width: 4),
+                      Text(material.uploadedBy,
+                          style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  IconData _getFileTypeIcon(String type) {
+    switch (type.toUpperCase()) {
+      case 'PDF':
+        return Icons.picture_as_pdf;
+      case 'PPT':
+        return Icons.slideshow;
+      case 'DOCX':
+        return Icons.description;
+      case 'VIDEO':
+        return Icons.video_library;
+      case 'AUDIO':
+        return Icons.audiotrack;
+      default:
+        return Icons.menu_book;
+    }
   }
 
   // ================= WHITE CARD WRAPPER =================
@@ -417,8 +509,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             children: [
               Text(title,
                   style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold)),
+                      fontSize: 18, fontWeight: FontWeight.bold)),
               if (trailing != null)
                 GestureDetector(
                   onTap: onTrailingTap,
@@ -431,6 +522,39 @@ class _HomeScreenState extends State<HomeScreenStudent> {
           child,
         ],
       ),
+    );
+  }
+
+  // ================= MATERIALS COUNT BADGE =================
+  Widget buildMaterialsCountBadge() {
+    return StreamBuilder<int>(
+      stream: _materialsCountStream,
+      builder: (context, snapshot) {
+        final count = snapshot.data ?? 0;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.menu_book, size: 14, color: Colors.purple),
+              SizedBox(width: 4),
+              Text(
+                '$count materials',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.purple,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -448,8 +572,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
           BottomNavigationBarItem(icon: Icon(Icons.quiz), label: 'Quiz'),
           BottomNavigationBarItem(
               icon: Icon(Icons.bar_chart), label: 'Analytics'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.person), label: 'Profile'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
       body: Container(
@@ -467,6 +590,14 @@ class _HomeScreenState extends State<HomeScreenStudent> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 buildHeaderSection(),
+
+                // Materials count badge
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: buildMaterialsCountBadge(),
+                ),
+
+                const SizedBox(height: 16),
 
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -532,7 +663,8 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                         color: Colors.teal,
                         onTap: () {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('AI Recommendations - Coming Soon!')),
+                            const SnackBar(
+                                content: Text('AI Recommendations - Coming Soon!')),
                           );
                         },
                       ),

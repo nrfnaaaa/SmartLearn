@@ -6,9 +6,11 @@ import '../authentication/lecturer_main.dart';
 import '../learning_materials/models.dart';
 
 class LoginScreen extends StatefulWidget {
-  final Function(String, String) onLoginSuccess;
+  // Make the onLoginSuccess parameter optional by adding '?'
+  final Function(String, String)? onLoginSuccess;
 
-  const LoginScreen({Key? key, required this.onLoginSuccess}) : super(key: key);
+  // Update constructor to make parameter optional
+  const LoginScreen({Key? key, this.onLoginSuccess}) : super(key: key);
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -45,10 +47,11 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _passwordController.text.trim(),
       );
 
+      // Navigate based on user role
       if (appUser.isLecturer) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => LecturerMain(initialUser: appUser)), // Updated
+          MaterialPageRoute(builder: (_) => LecturerMain(initialUser: appUser)),
         );
       } else {
         Navigator.pushReplacement(
@@ -57,7 +60,10 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
 
-      widget.onLoginSuccess(_fullEmail, _passwordController.text.trim());
+      // Only call callback if it's provided
+      if (widget.onLoginSuccess != null) {
+        widget.onLoginSuccess!(_fullEmail, _passwordController.text.trim());
+      }
     } catch (e) {
       String errorMessage = 'Login failed.';
       if (e.toString().contains('wrong-password'))

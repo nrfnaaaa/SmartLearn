@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'authentication/login_screen.dart';
-import 'HomeScreen/home_screen_student.dart';
-import 'authentication/lecturer_main.dart';
+import 'analytics-dashboard.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

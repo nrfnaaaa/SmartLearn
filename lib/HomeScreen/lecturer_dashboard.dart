@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:se_lab_project/learning_materials/models.dart';
 import 'package:se_lab_project/learning_materials/monitor_students.dart';
 import 'package:se_lab_project/profile/lecturer_profile_screen.dart';
+import 'package:se_lab_project/ai-quiz/question_bank_screen.dart';
 
 class LecturerDashboard extends StatelessWidget {
   final AppUser user;
@@ -144,10 +145,13 @@ class LecturerDashboard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: _buildStatCard(
-                            icon: Icons.quiz,
-                            label: 'Questions',
-                            value: user.questionsCount.toString(),
+                          child: GestureDetector(
+                            onTap: () => _navigateToQuestionBank(context),
+                            child: _buildStatCard(
+                              icon: Icons.quiz,
+                              label: 'Questions',
+                              value: user.questionsCount.toString(),
+                            ),
                           ),
                         ),
                       ],
@@ -202,7 +206,7 @@ class LecturerDashboard extends StatelessWidget {
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
-                              onTap: () => onNavigate('question-bank'),
+                              onTap: () => _navigateToQuestionBank(context),
                             ),
                             _buildActionCard(
                               icon: Icons.analytics,
@@ -269,12 +273,15 @@ class LecturerDashboard extends StatelessWidget {
                                 color: const Color(0xFF0096C7),
                               ),
                               const SizedBox(height: 12),
-                              _buildActivityItem(
-                                icon: Icons.quiz,
-                                title: 'Questions Added',
-                                subtitle: '5 new questions to Mathematics',
-                                time: '5h ago',
-                                color: const Color(0xFF7600BC),
+                              GestureDetector(
+                                onTap: () => _navigateToQuestionBank(context),
+                                child: _buildActivityItem(
+                                  icon: Icons.quiz,
+                                  title: 'Questions Added',
+                                  subtitle: '5 new questions to Mathematics',
+                                  time: '5h ago',
+                                  color: const Color(0xFF7600BC),
+                                ),
                               ),
                               const SizedBox(height: 12),
                               GestureDetector(
@@ -345,12 +352,15 @@ class LecturerDashboard extends StatelessWidget {
                                   valueColor: const Color(0xFF3B82F6),
                                 ),
                               ),
-                              _buildPerformanceCard(
-                                title: 'Quizzes Taken',
-                                value: '89',
-                                subtitle: 'This week',
-                                bgColor: const Color(0xFFF0E6FA),
-                                valueColor: const Color(0xFF8B5CF6),
+                              GestureDetector(
+                                onTap: () => _navigateToQuestionBank(context),
+                                child: _buildPerformanceCard(
+                                  title: 'Quizzes Taken',
+                                  value: '89',
+                                  subtitle: 'This week',
+                                  bgColor: const Color(0xFFF0E6FA),
+                                  valueColor: const Color(0xFF8B5CF6),
+                                ),
                               ),
                               _buildPerformanceCard(
                                 title: 'Material Downloads',
@@ -442,6 +452,18 @@ class LecturerDashboard extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => MonitorStudentsPage(
           lecturerId: user.uid, // Pass the lecturer's user ID
+        ),
+      ),
+    );
+  }
+
+  void _navigateToQuestionBank(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => QuestionBankScreen(
+          user: user,
+          onBack: () => Navigator.pop(context),
         ),
       ),
     );

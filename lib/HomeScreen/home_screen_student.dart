@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:se_lab_project/learning_materials/student_learning_materials_page.dart';
 import 'package:se_lab_project/profile/profile.dart';
-import '../learning_materials/models.dart';
-import '../services/material_service.dart';
-import 'package:se_lab_project/analytics-dashboard/screens/analytics_screen.dart'; // ADDED: Analytics import
+import 'package:se_lab_project/learning_materials/models.dart';
+import 'package:se_lab_project/services/material_service.dart';
+import 'package:se_lab_project/analytics-dashboard/screens/analytics_screen.dart';
+import 'package:se_lab_project/ai-quiz/ai_explanation_screen.dart';
+import 'package:se_lab_project/ai-quiz/ai_recommendation_service.dart';
+import 'package:se_lab_project/ai-quiz/start_quiz_screen.dart';
 
 class HomeScreenStudent extends StatefulWidget {
   final AppUser user;
@@ -15,15 +18,21 @@ class HomeScreenStudent extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<HomeScreenStudent> createState() => _HomeScreenState();
+  State<HomeScreenStudent> createState() => _HomeScreenStudentState();
 }
 
-class _HomeScreenState extends State<HomeScreenStudent> {
+class _HomeScreenStudentState extends State<HomeScreenStudent> {
   int _currentIndex = 0;
   final MaterialService _materialService = MaterialService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final AIRecommendationService _aiService = AIRecommendationService();
+
+  bool _loadingAI = false;
 
   String get username => widget.user.fullName;
+
+  /// userId → username sahaja (nadiaasaian)
+  String get userId => widget.user.email.split('@').first;
 
   // ================= NAVIGATION METHODS =================
   void _onBottomNavTapped(int index) {
@@ -33,11 +42,14 @@ class _HomeScreenState extends State<HomeScreenStudent> {
 
     // Handle navigation based on index
     if (index == 1) { // Quiz
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Quiz - Coming Soon!')),
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StartQuizScreen(userId: userId),
+        ),
       );
     } else if (index == 2) { // Analytics
-      _navigateToAnalytics(); // UPDATED: Call analytics navigation
+      _navigateToAnalytics();
     } else if (index == 3) { // Profile
       _navigateToProfile();
     }
@@ -57,7 +69,6 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     );
   }
 
-  // ADDED: Navigate to AnalyticsScreen
   void _navigateToAnalytics() {
     Navigator.push(
       context,
@@ -65,6 +76,40 @@ class _HomeScreenState extends State<HomeScreenStudent> {
         builder: (context) => const AnalyticsScreen(),
       ),
     );
+  }
+
+  /// 🔹 AI Recommendation → Explanation First
+  Future<void> _startAIFlow() async {
+    setState(() => _loadingAI = true);
+
+    try {
+      final recommendation = await _aiService.getRecommendation(userId);
+
+      if (recommendation == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No AI recommendation available'),
+          ),
+        );
+        return;
+      }
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AIExplanationScreen(
+            userId: userId,
+            recommendation: recommendation,
+          ),
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e')),
+      );
+    } finally {
+      setState(() => _loadingAI = false);
+    }
   }
 
   // Stream to get all learning materials (for students)
@@ -121,7 +166,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              const Text(
                 'Welcome back,',
                 style: TextStyle(fontSize: 18, color: Colors.white70),
               ),
@@ -137,7 +182,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
               const SizedBox(height: 4),
               Text(
                 widget.user.department ?? 'Student',
-                style: TextStyle(fontSize: 14, color: Colors.white70),
+                style: const TextStyle(fontSize: 14, color: Colors.white70),
               ),
             ],
           ),
@@ -190,39 +235,6 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     );
   }
 
-  // ================= QUICK ACTION =================
-  Widget buildQuickAction({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, color: Colors.white, size: 28),
-              const SizedBox(height: 8),
-              Text(title,
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold)),
-              Text(subtitle,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   // ================= QUICK ACTIONS SECTION =================
   Widget buildQuickActionsSection() {
     return Padding(
@@ -240,49 +252,59 @@ class _HomeScreenState extends State<HomeScreenStudent> {
           const SizedBox(height: 12),
           Row(
             children: [
-              buildQuickAction(
-                icon: Icons.quiz,
-                title: 'Start Quiz',
-                subtitle: 'Test your knowledge',
-                color: Colors.deepPurple,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Quiz - Coming Soon!')),
-                  );
-                },
+              // Start Quiz
+              Expanded(
+                child: _ActionCard(
+                  title: 'Start Quiz',
+                  subtitle: 'Test your knowledge',
+                  icon: Icons.quiz,
+                  color: const Color(0xFF4F6CFF),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => StartQuizScreen(userId: userId),
+                      ),
+                    );
+                  },
+                ),
               ),
               const SizedBox(width: 12),
-              buildQuickAction(
-                icon: Icons.bar_chart,
-                title: 'Analytics',
-                subtitle: 'View performance',
-                color: Colors.pink,
-                onTap: _navigateToAnalytics,
+              // AI Recommendations
+              Expanded(
+                child: _ActionCard(
+                  title: 'AI Recommendations',
+                  subtitle: 'Personalized topics',
+                  icon: Icons.auto_awesome,
+                  color: const Color(0xFFB14DFF),
+                  onTap: _loadingAI ? null : _startAIFlow,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              buildQuickAction(
-                icon: Icons.recommend,
-                title: 'AI Recommendations',
-                subtitle: 'Personalized topics',
-                color: Colors.teal,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('AI Recommendations - Coming Soon!')),
-                  );
-                },
+              // Analytics
+              Expanded(
+                child: _ActionCard(
+                  title: 'Analytics',
+                  subtitle: 'View performance',
+                  icon: Icons.bar_chart,
+                  color: Colors.pink,
+                  onTap: _navigateToAnalytics,
+                ),
               ),
               const SizedBox(width: 12),
-              buildQuickAction(
-                icon: Icons.menu_book,
-                title: 'Materials',
-                subtitle: 'Study resources',
-                color: Colors.amber,
-                onTap: _navigateToLearningMaterials,
+              // Learning Materials
+              Expanded(
+                child: _ActionCard(
+                  title: 'Materials',
+                  subtitle: 'Study resources',
+                  icon: Icons.menu_book,
+                  color: Colors.amber,
+                  onTap: _navigateToLearningMaterials,
+                ),
               ),
             ],
           ),
@@ -406,11 +428,11 @@ class _HomeScreenState extends State<HomeScreenStudent> {
         stream: _popularMaterialsStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
-            return Text('Error loading materials');
+            return const Text('Error loading materials');
           }
 
           final materials = snapshot.data ?? [];
@@ -419,7 +441,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             return Column(
               children: [
                 Icon(Icons.folder_open, size: 60, color: Colors.grey[400]),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 Text('No learning materials available yet',
                     style: TextStyle(color: Colors.grey[600])),
               ],
@@ -436,7 +458,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                   material: topMaterials[0],
                   onTap: _navigateToLearningMaterials,
                 ),
-              if (topMaterials.length >= 2) SizedBox(height: 12),
+              if (topMaterials.length >= 2) const SizedBox(height: 12),
               if (topMaterials.length >= 2)
                 buildMaterialTile(
                   material: topMaterials[1],
@@ -463,12 +485,12 @@ class _HomeScreenState extends State<HomeScreenStudent> {
     };
 
     final categoryBgColors = {
-      'Mathematics': Color(0xFFFFF2E0),
-      'Computer Science': Color(0xFFEAF3FF),
-      'Physics': Color(0xFFFFE5E5),
-      'Chemistry': Color(0xFFE6F7E9),
-      'Biology': Color(0xFFF3E6FF),
-      'English': Color(0xFFE6F7F7),
+      'Mathematics': const Color(0xFFFFF2E0),
+      'Computer Science': const Color(0xFFEAF3FF),
+      'Physics': const Color(0xFFFFE5E5),
+      'Chemistry': const Color(0xFFE6F7E9),
+      'Biology': const Color(0xFFF3E6FF),
+      'English': const Color(0xFFE6F7F7),
     };
 
     final color = categoryColors[material.category] ?? Colors.grey;
@@ -484,8 +506,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
           children: [
             Container(
               padding: const EdgeInsets.all(10),
-              decoration:
-              BoxDecoration(color: color, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               child: Icon(_getFileTypeIcon(material.type), color: Colors.white),
             ),
             const SizedBox(width: 12),
@@ -499,36 +520,40 @@ class _HomeScreenState extends State<HomeScreenStudent> {
                   Row(
                     children: [
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           material.category,
-                          style: TextStyle(fontSize: 10, color: Colors.grey[700]),
+                          style: TextStyle(
+                              fontSize: 10, color: Colors.grey[700]),
                         ),
                       ),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Text('${material.chapters} chapters',
                           style: const TextStyle(color: Colors.black54)),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Text(material.size,
                           style: const TextStyle(color: Colors.black54)),
                     ],
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Icon(Icons.download, size: 12, color: Colors.grey[600]),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text('${material.downloads} downloads',
-                          style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-                      SizedBox(width: 12),
+                          style: TextStyle(
+                              fontSize: 11, color: Colors.grey[600])),
+                      const SizedBox(width: 12),
                       Icon(Icons.person, size: 12, color: Colors.grey[600]),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(material.uploadedBy,
-                          style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+                          style: TextStyle(
+                              fontSize: 11, color: Colors.grey[600])),
                     ],
                   ),
                 ],
@@ -619,10 +644,10 @@ class _HomeScreenState extends State<HomeScreenStudent> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.menu_book, size: 14, color: Colors.purple),
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
               Text(
                 '$count materials',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: Colors.purple,
@@ -655,7 +680,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF4B3BFF), Color(0xFF6A5ACD)],
+            colors: [Color(0xFF4F6CFF), Color(0xFF9C4DFF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -676,6 +701,7 @@ class _HomeScreenState extends State<HomeScreenStudent> {
 
                 const SizedBox(height: 16),
 
+                // Stats Cards
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
@@ -709,11 +735,63 @@ class _HomeScreenState extends State<HomeScreenStudent> {
 
                 const SizedBox(height: 24),
 
+                // Performance and Learning Materials
                 buildPerformanceOverview(),
                 buildLearningMaterials(),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/* ===================== COMPONENTS ===================== */
+
+class _ActionCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  const _ActionCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: Colors.white),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(color: Colors.white70),
+            ),
+          ],
         ),
       ),
     );

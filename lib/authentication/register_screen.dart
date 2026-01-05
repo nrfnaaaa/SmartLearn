@@ -27,6 +27,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           : '${_usernameController.text.trim()}@unimas.my';
 
   Future<void> _register() async {
+    // Validate inputs
     if (_fullNameController.text.trim().isEmpty) {
       setState(() => _error = 'Please enter your full name');
       return;
@@ -46,6 +47,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
+      print('🚀 Starting registration process...');
+      print('📧 Email: $_fullEmail');
+      print('👤 Role: $_selectedRole');
+
       final appUser = await _authService.register(
         email: _fullEmail,
         password: _passwordController.text.trim(),
@@ -53,14 +58,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
         role: _selectedRole,
       );
 
+      print('🎉 Registration successful!');
+      print('✅ User ID: ${appUser.uid}');
+      print('✅ User Role: ${appUser.role}');
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Registration successful as ${appUser.role}!"),
+          content: Text("✅ Registration successful as ${appUser.role}!"),
           backgroundColor: Colors.green,
           duration: const Duration(seconds: 3),
         ),
       );
 
+      // Navigate based on role
       if (appUser.role.toLowerCase() == 'lecturer') {
         Navigator.pushReplacement(
           context,
@@ -75,13 +85,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
       }
     } catch (e) {
+      print('❌ Registration error caught: $e');
+      print('📊 Full error details: ${e.toString()}');
+
       String errorMessage = 'Registration failed. Please try again.';
+
+      // Firebase Auth errors
       if (e.toString().contains('email-already-in-use')) {
-        errorMessage = 'This email is already registered.';
+        errorMessage = 'This email is already registered. Please login instead.';
       } else if (e.toString().contains('weak-password')) {
-        errorMessage = 'Password is too weak.';
+        errorMessage = 'Password is too weak. Please use a stronger password.';
+      } else if (e.toString().contains('network-request-failed')) {
+        errorMessage = 'Network error. Please check your internet connection.';
+      } else if (e.toString().contains('invalid-email')) {
+        errorMessage = 'Invalid email format. Please check your email.';
+      } else if (e.toString().contains('operation-not-allowed')) {
+        errorMessage = 'Email/password accounts are not enabled. Contact support.';
       }
+      // Firestore errors
+      else if (e.toString().contains('PERMISSION_DENIED')) {
+        errorMessage = 'Firestore permission denied. Please check security rules.';
+      } else if (e.toString().contains('not-found')) {
+        errorMessage = 'User document not found. Please try again.';
+      }
+
       setState(() => _error = errorMessage);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ $errorMessage'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 4),
+        ),
+      );
     } finally {
       setState(() => _isLoading = false);
     }
@@ -203,11 +239,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: 20),
 
+                    // Error message
                     if (_error.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(_error, style: const TextStyle(color: Colors.red)),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.red.withOpacity(0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _error,
+                                style: const TextStyle(color: Colors.red, fontSize: 14),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    const SizedBox(height: 20),
 
                     // Sign Up Button with gradient
                     SizedBox(
@@ -226,14 +280,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                           child: Center(
                             child: _isLoading
-                                ? const CircularProgressIndicator(color: Colors.white)
-                                : Text(
-                              "Sign Up as $_selectedRole",
-                              style: const TextStyle(
+                                ? const SizedBox(
+                              height: 24,
+                              width: 24,
+                              child: CircularProgressIndicator(
                                 color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                                strokeWidth: 3,
                               ),
+                            )
+                                : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.person_add, color: Colors.white),
+                                const SizedBox(width: 8),
+                                Text(
+                                  "Sign Up as $_selectedRole",
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -244,7 +312,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Already have an account
                     Center(
                       child: TextButton(
-                        onPressed: () {
+                        onPressed: _isLoading ? null : () {
                           Navigator.pushReplacement(
                             context,
                             MaterialPageRoute(
@@ -306,6 +374,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           setState(() {
             _selectedRole = role;
             _usernameController.clear();
+            _error = '';
           });
         },
         child: Container(

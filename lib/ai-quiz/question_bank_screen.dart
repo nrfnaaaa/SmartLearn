@@ -1,5 +1,6 @@
 // question_bank_screen.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Add this import for Clipboard
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:se_lab_project/learning_materials/models.dart';
 import 'package:se_lab_project/ai-quiz/quiz_question_model.dart';
@@ -493,26 +494,209 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
     }
   }
 
+  // Smart parser for copy-pasted questions
+  Map<String, dynamic> _parsePastedQuestion(String text) {
+    Map<String, dynamic> result = {
+      'question': text.trim(),
+      'options': ['', '', '', ''],
+      'correctAnswer': null,
+      'subject': 'Physics',
+      'difficulty': 'Medium',
+    };
+
+    try {
+      // Format 1: Question with [Correct: ...]
+      if (text.contains('[Correct:')) {
+        final questionEnd = text.indexOf('[Correct:');
+        result['question'] = text.substring(0, questionEnd).trim();
+        final correctStart = text.indexOf('[Correct:') + 9;
+        final correctEnd = text.indexOf(']', correctStart);
+        if (correctEnd != -1) {
+          final correctText = text.substring(correctStart, correctEnd).trim();
+          result['correctAnswer'] = _parseCorrectAnswer(correctText);
+        }
+      }
+
+      // Format 2: Question with (Answer: ...)
+      else if (text.contains('(Answer:')) {
+        final questionEnd = text.indexOf('(Answer:');
+        result['question'] = text.substring(0, questionEnd).trim();
+        final answerStart = text.indexOf('(Answer:') + 8;
+        final answerEnd = text.indexOf(')', answerStart);
+        if (answerEnd != -1) {
+          final answerText = text.substring(answerStart, answerEnd).trim();
+          result['correctAnswer'] = _parseCorrectAnswer(answerText);
+        }
+      }
+
+      // Format 3: Question with \nCorrect: ...
+      else if (text.contains('\nCorrect:')) {
+        final parts = text.split('\n');
+        result['question'] = parts[0].trim();
+        for (int i = 1; i < parts.length; i++) {
+          if (parts[i].startsWith('Correct:')) {
+            final answerText = parts[i].substring(8).trim();
+            result['correctAnswer'] = _parseCorrectAnswer(answerText);
+          }
+        }
+      }
+
+      // Format 4: Multiple Choice with A), B), C), D)
+      final optionRegex = RegExp(r'([A-D])\)\s*(.+?)(?=\s+[A-D]\)|$)', caseSensitive: false);
+      final matches = optionRegex.allMatches(text);
+      if (matches.length >= 2) {
+        final options = List<String>.filled(4, '');
+        for (final match in matches) {
+          final optionLetter = match.group(1)?.toUpperCase() ?? '';
+          final optionText = match.group(2)?.trim() ?? '';
+          if (optionLetter.isNotEmpty) {
+            final index = optionLetter.codeUnitAt(0) - 65; // A=0, B=1, C=2, D=3
+            if (index >= 0 && index < 4) {
+              options[index] = optionText;
+            }
+          }
+        }
+        result['options'] = options;
+
+        // Try to extract correct answer if marked with *
+        for (int i = 0; i < matches.length; i++) {
+          final match = matches.elementAt(i);
+          final optionText = match.group(2) ?? '';
+          if (optionText.contains('*') || optionText.contains('✓') || optionText.contains('[Correct]')) {
+            final optionLetter = match.group(1)?.toUpperCase() ?? '';
+            if (optionLetter.isNotEmpty) {
+              result['correctAnswer'] = optionLetter.codeUnitAt(0) - 65;
+              // Clean the option text
+              result['options'][optionLetter.codeUnitAt(0) - 65] =
+                  optionText.replaceAll('*', '').replaceAll('✓', '').replaceAll('[Correct]', '').trim();
+            }
+          }
+        }
+      }
+
+      // Format 5: JSON-like format
+      else if (text.contains('"question"') && text.contains('"options"')) {
+        try {
+          // Simple parsing for common JSON-like formats
+          if (text.contains('"question":')) {
+            final qStart = text.indexOf('"question":') + 11;
+            final qEnd = text.indexOf('",', qStart);
+            if (qEnd != -1) {
+              result['question'] = text.substring(qStart, qEnd).replaceAll('"', '').trim();
+            }
+          }
+
+          if (text.contains('"options":')) {
+            final optionsStart = text.indexOf('"options":') + 10;
+            final optionsEnd = text.indexOf(']', optionsStart);
+            if (optionsEnd != -1) {
+              final optionsText = text.substring(optionsStart, optionsEnd + 1);
+              // Simple array parsing
+              final optionMatches = RegExp(r'"([^"]+)"').allMatches(optionsText);
+              final options = <String>[];
+              for (final match in optionMatches) {
+                options.add(match.group(1)!);
+              }
+              for (int i = 0; i < options.length && i < 4; i++) {
+                result['options'][i] = options[i];
+              }
+            }
+          }
+
+          if (text.contains('"correctAnswer":')) {
+            final aStart = text.indexOf('"correctAnswer":') + 16;
+            final aEnd = text.indexOf(RegExp(r'[,\}]'), aStart);
+            if (aEnd != -1) {
+              final answerText = text.substring(aStart, aEnd).replaceAll('"', '').trim();
+              result['correctAnswer'] = _parseCorrectAnswer(answerText);
+            }
+          }
+        } catch (e) {
+          // If JSON parsing fails, continue with other formats
+        }
+      }
+
+      // Try to detect subject from question text
+      if (text.toLowerCase().contains('calculate') ||
+          text.toLowerCase().contains('equation') ||
+          text.toLowerCase().contains('integral') ||
+          text.toLowerCase().contains('derivative')) {
+        result['subject'] = 'Mathematics';
+      } else if (text.toLowerCase().contains('physics') ||
+          text.toLowerCase().contains('force') ||
+          text.toLowerCase().contains('energy') ||
+          text.toLowerCase().contains('velocity')) {
+        result['subject'] = 'Physics';
+      } else if (text.toLowerCase().contains('chemistry') ||
+          text.toLowerCase().contains('molecule') ||
+          text.toLowerCase().contains('reaction') ||
+          text.toLowerCase().contains('element')) {
+        result['subject'] = 'Chemistry';
+      } else if (text.toLowerCase().contains('biology') ||
+          text.toLowerCase().contains('cell') ||
+          text.toLowerCase().contains('dna') ||
+          text.toLowerCase().contains('organism')) {
+        result['subject'] = 'Biology';
+      }
+
+    } catch (e) {
+      print('Parsing error: $e');
+    }
+
+    return result;
+  }
+
+  int? _parseCorrectAnswer(String text) {
+    // Try to parse as letter (A, B, C, D)
+    if (text.length == 1) {
+      final letter = text.toUpperCase();
+      if (letter.codeUnitAt(0) >= 65 && letter.codeUnitAt(0) <= 68) {
+        return letter.codeUnitAt(0) - 65; // A=0, B=1, C=2, D=3
+      }
+    }
+
+    // Try to parse as number (0, 1, 2, 3)
+    final num = int.tryParse(text);
+    if (num != null && num >= 0 && num <= 3) {
+      return num;
+    }
+
+    // Try to parse common answer formats
+    final lowerText = text.toLowerCase();
+    if (lowerText == 'a' || lowerText == 'option a') return 0;
+    if (lowerText == 'b' || lowerText == 'option b') return 1;
+    if (lowerText == 'c' || lowerText == 'option c') return 2;
+    if (lowerText == 'd' || lowerText == 'option d') return 3;
+
+    return null;
+  }
+
   void _showAddEditQuestionDialog({QuizQuestion? question}) {
     final isEditing = question != null;
 
     TextEditingController questionController = TextEditingController(
-      text: isEditing ? question.question : '',
+      text: isEditing ? question!.question : '',
     );
+
     List<TextEditingController> optionControllers = [
-      TextEditingController(text: isEditing && question.options.length > 0 ? question.options[0] : ''),
-      TextEditingController(text: isEditing && question.options.length > 1 ? question.options[1] : ''),
-      TextEditingController(text: isEditing && question.options.length > 2 ? question.options[2] : ''),
-      TextEditingController(text: isEditing && question.options.length > 3 ? question.options[3] : ''),
+      TextEditingController(text: isEditing && question!.options.length > 0 ? question.options[0] : ''),
+      TextEditingController(text: isEditing && question!.options.length > 1 ? question.options[1] : ''),
+      TextEditingController(text: isEditing && question!.options.length > 2 ? question.options[2] : ''),
+      TextEditingController(text: isEditing && question!.options.length > 3 ? question.options[3] : ''),
     ];
-    int? selectedCorrectAnswer = isEditing ? question.correctAnswer : null;
-    String selectedSubject = isEditing ? question.subject : 'Physics';
-    String selectedDifficulty = isEditing ? question.difficulty : 'Medium';
+
+    int? selectedCorrectAnswer = isEditing ? question!.correctAnswer : null;
+    String selectedSubject = isEditing ? question!.subject : 'Physics';
+    String selectedDifficulty = isEditing ? question!.difficulty : 'Medium';
 
     List<String> availableSubjects = _subjects.where((s) => s != 'All').toList();
     if (availableSubjects.isEmpty) {
-      availableSubjects = ['Physics', 'Mathematics', 'Chemistry', 'Biology'];
+      availableSubjects = ['Physics', 'Mathematics', 'Chemistry', 'Biology', 'Computer Science', 'English'];
     }
+
+    // Add paste button functionality
+    bool showPasteHelper = false;
+    String pasteHelperText = '';
 
     showDialog(
       context: context,
@@ -520,11 +704,121 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: Text(isEditing ? 'Edit Question' : 'Add New Question'),
+              title: Row(
+                children: [
+                  Text(isEditing ? 'Edit Question' : 'Add New Question'),
+                  const Spacer(),
+                  Tooltip(
+                    message: 'Paste question in any format',
+                    child: IconButton(
+                      icon: const Icon(Icons.paste),
+                      onPressed: () async {
+                        final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+                        if (clipboardData?.text != null && clipboardData!.text!.isNotEmpty) {
+                          final parsed = _parsePastedQuestion(clipboardData.text!);
+
+                          // Update the form with parsed data
+                          questionController.text = parsed['question'] as String;
+                          selectedSubject = parsed['subject'] as String;
+
+                          final parsedOptions = parsed['options'] as List<String>;
+                          for (int i = 0; i < parsedOptions.length; i++) {
+                            optionControllers[i].text = parsedOptions[i];
+                          }
+
+                          final parsedCorrectAnswer = parsed['correctAnswer'] as int?;
+                          if (parsedCorrectAnswer != null) {
+                            selectedCorrectAnswer = parsedCorrectAnswer;
+                          }
+
+                          // Show helper text
+                          pasteHelperText = 'Question parsed successfully!';
+                          showPasteHelper = true;
+
+                          setState(() {});
+
+                          // Hide helper after 3 seconds
+                          Future.delayed(const Duration(seconds: 3), () {
+                            if (mounted && showPasteHelper) {
+                              setState(() {
+                                showPasteHelper = false;
+                              });
+                            }
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // Paste Helper
+                    if (showPasteHelper)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.green[50],
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.green),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                pasteHelperText,
+                                style: const TextStyle(color: Colors.green),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, size: 16),
+                              onPressed: () {
+                                setState(() => showPasteHelper = false);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    if (showPasteHelper) const SizedBox(height: 12),
+
+                    // Paste Instructions
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.blue[50],
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.info, size: 16, color: Colors.blue),
+                              SizedBox(width: 8),
+                              Text(
+                                'Paste Formats Supported:',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '• What is 2+2? [Correct: 4]\n'
+                                '• Capital of France? (Answer: Paris)\n'
+                                '• A) Option A B) Option B*\n'
+                                '• JSON: {"question": "...", "options": [...]}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
                     // Subject Dropdown
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -575,13 +869,40 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Question TextField
+                    // Question TextField with paste button
                     TextField(
                       controller: questionController,
                       maxLines: 3,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Question',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.paste),
+                          onPressed: () async {
+                            final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+                            if (clipboardData?.text != null && clipboardData!.text!.isNotEmpty) {
+                              final text = clipboardData.text!;
+                              questionController.text = text;
+                              final parsed = _parsePastedQuestion(text);
+                              if (parsed['question'] != text) {
+                                questionController.text = parsed['question'] as String;
+                                // Auto-fill options if detected
+                                final parsedOptions = parsed['options'] as List<String>;
+                                bool hasOptions = parsedOptions.any((opt) => opt.isNotEmpty);
+                                if (hasOptions) {
+                                  for (int i = 0; i < parsedOptions.length; i++) {
+                                    optionControllers[i].text = parsedOptions[i];
+                                  }
+                                }
+                                if (parsed['correctAnswer'] != null) {
+                                  selectedCorrectAnswer = parsed['correctAnswer'] as int?;
+                                }
+                                selectedSubject = parsed['subject'] as String;
+                                setState(() {});
+                              }
+                            }
+                          },
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -594,7 +915,7 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Row(
                           children: [
-                            Radio<int>(
+                            Radio<int?>(
                               value: index,
                               groupValue: selectedCorrectAnswer,
                               onChanged: (value) {
@@ -608,6 +929,13 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                                 decoration: InputDecoration(
                                   hintText: 'Option ${String.fromCharCode(65 + index)}',
                                   border: const OutlineInputBorder(),
+                                  suffixIcon: IconButton(
+                                    icon: const Icon(Icons.clear, size: 18),
+                                    onPressed: () {
+                                      optionControllers[index].clear();
+                                      setState(() {});
+                                    },
+                                  ),
                                 ),
                               ),
                             ),
@@ -631,15 +959,33 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                       return;
                     }
 
+                    int filledOptions = 0;
                     for (int i = 0; i < optionControllers.length; i++) {
-                      if (optionControllers[i].text.isEmpty) {
-                        _showError('Please fill all options');
-                        return;
+                      if (optionControllers[i].text.isNotEmpty) {
+                        filledOptions++;
                       }
                     }
 
+                    if (filledOptions < 2) {
+                      _showError('Please fill at least 2 options');
+                      return;
+                    }
+
+                    // FIXED: Check for null using != null instead of operators
                     if (selectedCorrectAnswer == null) {
                       _showError('Please select the correct answer');
+                      return;
+                    }
+
+                    // FIXED: Check bounds after confirming it's not null
+                    final correctAnswer = selectedCorrectAnswer!;
+                    if (correctAnswer < 0 || correctAnswer >= optionControllers.length) {
+                      _showError('Invalid correct answer selection');
+                      return;
+                    }
+
+                    if (optionControllers[correctAnswer].text.isEmpty) {
+                      _showError('The correct answer option cannot be empty');
                       return;
                     }
 
@@ -647,7 +993,7 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                       final questionData = {
                         'question': questionController.text,
                         'options': optionControllers.map((c) => c.text).toList(),
-                        'correctAnswer': selectedCorrectAnswer,
+                        'correctAnswer': correctAnswer, // Use the non-null value
                         'subject': selectedSubject,
                         'difficulty': selectedDifficulty,
                         'lecturerId': widget.user.uid,

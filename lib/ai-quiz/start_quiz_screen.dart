@@ -3,12 +3,9 @@ import 'package:se_lab_project/firestore_service.dart';
 import 'quiz_question_screen.dart';
 
 class StartQuizScreen extends StatefulWidget {
-  final String userId; // ✅ PASS FROM DASHBOARD
+  final String userId;
 
-  const StartQuizScreen({
-    super.key,
-    required this.userId,
-  });
+  const StartQuizScreen({super.key, required this.userId});
 
   @override
   State<StartQuizScreen> createState() => _StartQuizScreenState();
@@ -16,34 +13,19 @@ class StartQuizScreen extends StatefulWidget {
 
 class _StartQuizScreenState extends State<StartQuizScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+  String selectedSubject = '';
 
-  String selectedSubject = 'Mathematics';
-
-  /// 🔹 START QUIZ (SAFE + DEBUG)
+  /// 🔹 START QUIZ
   Future<void> _startQuiz(String difficulty) async {
     final cleanSubject = selectedSubject.trim();
     final cleanDifficulty = difficulty.trim();
 
-    debugPrint('START QUIZ PRESSED');
-    debugPrint('User: ${widget.userId}');
-    debugPrint('Subject: "$cleanSubject"');
-    debugPrint('Difficulty: "$cleanDifficulty"');
-
     try {
-      final questions = await _firestoreService.getQuestions(
-        cleanSubject,
-        cleanDifficulty,
-      );
-
-      debugPrint('Questions found: ${questions.length}');
+      final questions = await _firestoreService.getQuestions(cleanSubject, cleanDifficulty);
 
       if (questions.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'No questions found for $cleanSubject ($cleanDifficulty)',
-            ),
-          ),
+          SnackBar(content: Text('No questions found for $cleanSubject ($cleanDifficulty)')),
         );
         return;
       }
@@ -55,20 +37,19 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
             questions: questions,
             subject: cleanSubject,
             difficulty: cleanDifficulty,
-            userId: widget.userId, // ✅ VERY IMPORTANT
+            userId: widget.userId,
           ),
         ),
       );
     } catch (e) {
-      debugPrint('🔥 ERROR START QUIZ: $e');
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error loading quiz: $e'),
-          duration: const Duration(seconds: 6),
-        ),
+        SnackBar(content: Text('Error loading quiz: $e')),
       );
     }
+  }
+
+  Future<List<String>> _fetchSubjects() async {
+    return await _firestoreService.getSubjects();
   }
 
   @override
@@ -82,30 +63,70 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              /// 🔹 HEADER
+              // HEADER WITH IOS-STYLE ARROW
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 48, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     colors: [Color(0xFF4F6CFF), Color(0xFF9C4DFF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(32),
                   ),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Start a Quiz',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                    // IOS-STYLE ARROW ONLY
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.pop(context);
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
                       ),
                     ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Choose a topic and difficulty to begin your learning journey',
-                      style: TextStyle(color: Colors.white70),
+
+                    const SizedBox(height: 16),
+
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Start a Quiz',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            'Choose a topic and difficulty to begin your learning journey',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -113,45 +134,62 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
 
               const SizedBox(height: 16),
 
-              /// 🔹 AI RECOMMENDATION (STATIC UI)
+              // AI RECOMMENDATION (static for now)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFB14DFF), Color(0xFFFF4D8D)],
-                    ),
+                    gradient: const LinearGradient(colors: [Color(0xFFB14DFF), Color(0xFFFF4D8D)]),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'AI Recommendation',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'AI Recommendation',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 12),
                       const Text(
                         'Based on your recent performance, we recommend practising Physics at Medium difficulty',
                         style: TextStyle(color: Colors.white70),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: () {
-                          setState(() {
-                            selectedSubject = 'Physics';
-                          });
+                          setState(() => selectedSubject = 'Physics');
                           _startQuiz('Medium');
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: Colors.deepPurple,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                         ),
-                        child: const Text('Start Recommended Quiz'),
+                        child: const Text(
+                          'Start Recommended Quiz',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ],
                   ),
@@ -159,56 +197,102 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
               ),
 
               const SizedBox(height: 24),
-
-              /// 🔹 SELECT TOPIC
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
                   'Select Topic',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
                 ),
               ),
-
               const SizedBox(height: 12),
 
-              _buildSubjectCard('Mathematics', Icons.calculate, Colors.blue),
-              _buildSubjectCard('Computer Science', Icons.computer, Colors.purple),
-              _buildSubjectCard('Physics', Icons.science, Colors.green),
-              _buildSubjectCard('Chemistry', Icons.biotech, Colors.orange),
+              // FETCH SUBJECTS FROM DATABASE
+              FutureBuilder<List<String>>(
+                future: _fetchSubjects(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  }
+                  if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('No subjects available'),
+                    );
+                  }
+
+                  final subjects = snapshot.data!;
+                  if (selectedSubject.isEmpty) selectedSubject = subjects.first;
+
+                  return Column(
+                    children: subjects.map((subject) {
+                      IconData icon;
+                      Color color;
+                      switch (subject.toLowerCase()) {
+                        case 'mathematics':
+                          icon = Icons.calculate;
+                          color = Colors.blue;
+                          break;
+                        case 'physics':
+                          icon = Icons.science;
+                          color = Colors.green;
+                          break;
+                        case 'computer science':
+                          icon = Icons.computer;
+                          color = Colors.purple;
+                          break;
+                        case 'chemistry':
+                          icon = Icons.biotech;
+                          color = Colors.orange;
+                          break;
+                        default:
+                          icon = Icons.book;
+                          color = Colors.grey;
+                      }
+                      return _buildSubjectCard(subject, icon, color);
+                    }).toList(),
+                  );
+                },
+              ),
 
               const SizedBox(height: 24),
-
-              /// 🔹 DIFFICULTY
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
                   'Then Choose Difficulty',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
                 ),
               ),
-
               const SizedBox(height: 12),
 
               _buildDifficultyCard(
                 title: 'Easy',
                 subtitle: 'Perfect for beginners',
-                color: Color(0xFFE6F7EC),
+                color: const Color(0xFFE6F7EC),
                 buttonColor: Colors.green,
               ),
               _buildDifficultyCard(
                 title: 'Medium',
                 subtitle: 'Challenge yourself',
-                color: Color(0xFFFFF3E0),
+                color: const Color(0xFFFFF3E0),
                 buttonColor: Colors.orange,
               ),
               _buildDifficultyCard(
                 title: 'Hard',
                 subtitle: 'Expert level',
-                color: Color(0xFFFFEBEE),
+                color: const Color(0xFFFFEBEE),
                 buttonColor: Colors.red,
               ),
-
-              const SizedBox(height: 32),
             ],
           ),
         ),
@@ -216,22 +300,12 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
     );
   }
 
-  /// 🔹 SUBJECT CARD
-  Widget _buildSubjectCard(
-      String subject,
-      IconData icon,
-      Color color,
-      ) {
+  Widget _buildSubjectCard(String subject, IconData icon, Color color) {
     final isSelected = selectedSubject == subject;
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: GestureDetector(
-        onTap: () {
-          setState(() {
-            selectedSubject = subject;
-          });
-        },
+        onTap: () => setState(() => selectedSubject = subject),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -241,19 +315,43 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
               color: isSelected ? color : Colors.transparent,
               width: 2,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 8,
+                spreadRadius: 1,
+              ),
+            ],
           ),
           child: Row(
             children: [
-              Icon(icon, color: color),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: color),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   subject,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
               ),
               if (isSelected)
-                const Icon(Icons.check_circle, color: Colors.green),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: Colors.green,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.check, color: Colors.white, size: 16),
+                ),
             ],
           ),
         ),
@@ -261,7 +359,6 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
     );
   }
 
-  /// 🔹 DIFFICULTY CARD
   Widget _buildDifficultyCard({
     required String title,
     required String subtitle,
@@ -275,6 +372,13 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 8,
+              spreadRadius: 1,
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -284,17 +388,30 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                   const SizedBox(height: 4),
-                  Text(subtitle),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: Colors.grey,
+                    ),
+                  ),
                 ],
               ),
             ),
             ElevatedButton(
-              onPressed: () => _startQuiz(title),
+              onPressed: selectedSubject.isEmpty ? null : () => _startQuiz(title),
               style: ElevatedButton.styleFrom(
                 backgroundColor: buttonColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               ),
               child: const Text('Start'),
             ),

@@ -156,151 +156,184 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF2563EB),
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: widget.onBack,
-        ),
-        title: const Text(
-          'Learning Materials',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Welcome Header
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.bottomRight,
-                ),
+      body: Column(
+        children: [
+          // Header Box - MODIFIED SECTION
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 60,
-                        height: 60,
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(25),
+                bottomRight: Radius.circular(25),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            child: Column(
+              children: [
+                // First Row: Back Arrow and Title
+                Row(
+                  children: [
+                    // iOS-STYLE ARROW BACK BUTTON
+                    GestureDetector(
+                      onTap: widget.onBack,
+                      child: Container(
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(51),
-                          borderRadius: BorderRadius.circular(30),
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.person, color: Colors.white, size: 30),
+                        child: const Center(
+                          child: Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Welcome,',
-                            style: TextStyle(
-                              color: Colors.white.withAlpha(229),
-                              fontSize: 16,
-                            ),
-                          ),
-                          Text(
-                            widget.user.fullName.isNotEmpty ? widget.user.fullName : 'Student',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            widget.user.role,
-                            style: TextStyle(
-                              color: Colors.white.withAlpha(204),
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
+                    ),
+
+                    const SizedBox(width: 15),
+
+                    // Page Title
+                    Expanded(
+                      child: Text(
+                        'Learning Materials',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 22,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+
+                // Search Bar
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(15),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 10,
+                        spreadRadius: 1,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Search bar
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: TextField(
-                      onChanged: (value) {
-                        setState(() {
-                          _searchQuery = value;
-                        });
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Search materials...',
-                        hintStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
-                        prefixIcon: Icon(Icons.search, color: Colors.white.withOpacity(0.7)),
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: TextField(
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                      });
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Search materials...',
+                      hintStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+                      prefixIcon: Container(
+                        margin: const EdgeInsets.only(left: 4),
+                        child: Icon(Icons.search_rounded, color: Colors.white.withOpacity(0.8), size: 22),
                       ),
-                      style: TextStyle(color: Colors.white),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                        icon: Icon(Icons.clear_rounded, color: Colors.white.withOpacity(0.8)),
+                        onPressed: () {
+                          setState(() {
+                            _searchQuery = '';
+                          });
+                        },
+                      )
+                          : null,
                     ),
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
                   ),
+                ),
 
-                  const SizedBox(height: 12),
+                const SizedBox(height: 15),
 
-                  // Category filter
-                  StreamBuilder<List<String>>(
+                // Category Filter Section
+                SizedBox(
+                  height: 50,
+                  child: StreamBuilder<List<String>>(
                     stream: _categoriesStream,
                     builder: (context, snapshot) {
                       if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                        return SizedBox();
+                        return const SizedBox();
                       }
 
                       final categories = snapshot.data!;
-                      return SingleChildScrollView(
+                      return ListView.builder(
                         scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: categories.map((category) {
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(
-                                  category,
-                                  style: TextStyle(
-                                    color: _selectedCategory == category ? Colors.white : Colors.white.withOpacity(0.8),
+                        itemCount: categories.length,
+                        itemBuilder: (context, index) {
+                          final category = categories[index];
+                          final isSelected = _selectedCategory == category;
+
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              right: 10,
+                              left: index == 0 ? 0 : 0,
+                            ),
+                            child: GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _selectedCategory = isSelected ? 'All' : category;
+                                });
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? Colors.white : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(25),
+                                  border: Border.all(
+                                    color: isSelected ? Colors.white : Colors.white.withOpacity(0.4),
+                                    width: isSelected ? 0 : 1.5,
+                                  ),
+                                  boxShadow: isSelected ? [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.1),
+                                      blurRadius: 8,
+                                      spreadRadius: 1,
+                                    ),
+                                  ] : null,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    category,
+                                    style: TextStyle(
+                                      color: isSelected ? Color(0xFF2563EB) : Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
-                                selected: _selectedCategory == category,
-                                selectedColor: Colors.white.withOpacity(0.2),
-                                backgroundColor: Colors.transparent,
-                                side: BorderSide(
-                                  color: Colors.white.withOpacity(0.3),
-                                ),
-                                onSelected: (selected) {
-                                  setState(() {
-                                    _selectedCategory = selected ? category : 'All';
-                                  });
-                                },
                               ),
-                            );
-                          }).toList(),
-                        ),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
 
-            // Content
-            StreamBuilder<Map<String, List<LearningMaterial>>>(
+          // Content Section
+          Expanded(
+            child: StreamBuilder<Map<String, List<LearningMaterial>>>(
               stream: _groupedMaterialsStream,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -331,6 +364,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(40),
                       child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.folder_open, size: 60, color: Colors.grey[400]),
                           SizedBox(height: 16),
@@ -339,6 +373,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                                 ? 'No materials found for "$_searchQuery"'
                                 : 'No learning materials available',
                             style: TextStyle(color: Colors.grey[600]),
+                            textAlign: TextAlign.center,
                           ),
                           SizedBox(height: 8),
                           Text(
@@ -351,8 +386,8 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                   );
                 }
 
-                return Padding(
-                  padding: const EdgeInsets.all(24),
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -880,8 +915,8 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                 );
               },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

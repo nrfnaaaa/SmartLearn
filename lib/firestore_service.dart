@@ -4,16 +4,11 @@ import 'ai-quiz/quiz_question_model.dart';
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  /* =========================================================
-   * 🔹 GET QUIZ QUESTIONS (BY SUBJECT & DIFFICULTY)
-   * ========================================================= */
-  Future<List<QuizQuestion>> getQuestions(
-      String subject,
-      String difficulty,
-      ) async {
+  /// 🔹 GET QUIZ QUESTIONS BY SUBJECT + DIFFICULTY
+  Future<List<QuizQuestion>> getQuestions(String subject, String difficulty) async {
     try {
       final snapshot = await _db
-          .collection('questions')
+          .collection('quiz_questions')
           .where('subject', isEqualTo: subject)
           .where('difficulty', isEqualTo: difficulty)
           .get();
@@ -28,20 +23,33 @@ class FirestoreService {
           correctAnswer: data['correctAnswer'] as int,
           subject: data['subject'] as String,
           difficulty: data['difficulty'] as String,
-
-          // ✅ REQUIRED FIELD FIX
           lecturerId: data['lecturerId'] as String,
         );
       }).toList();
     } catch (e) {
-      print('❌ ERROR FETCH QUESTIONS: $e');
-      return <QuizQuestion>[]; // ✅ typed empty list
+      print('❌ ERROR FETCHING QUESTIONS: $e');
+      return [];
     }
   }
 
-  /* =========================================================
-   * 🔹 SAVE QUIZ RESULT
-   * ========================================================= */
+  /// 🔹 GET UNIQUE SUBJECTS
+  Future<List<String>> getSubjects() async {
+    try {
+      final snapshot = await _db.collection('quiz_questions').get();
+      final subjects = snapshot.docs
+          .map((doc) => doc['subject'] as String)
+          .toSet()
+          .toList();
+
+      print('Subjects fetched: $subjects'); // debug
+      return subjects;
+    } catch (e) {
+      print('❌ ERROR FETCHING SUBJECTS: $e');
+      return [];
+    }
+  }
+
+  /// 🔹 SAVE QUIZ RESULT
   Future<void> saveQuizResult({
     required String userId,
     required String subject,
@@ -59,71 +67,9 @@ class FirestoreService {
         'percentage': ((score / total) * 100).round(),
         'createdAt': FieldValue.serverTimestamp(),
       });
-
       print('✅ Quiz result saved');
     } catch (e) {
-      print('❌ ERROR SAVE QUIZ RESULT: $e');
-    }
-  }
-
-  /* =========================================================
-   * 🤖 AI RECOMMENDATION (EXPLAINABLE)
-   * ========================================================= */
-  Future<Map<String, dynamic>> getAIRecommendation(String userId) async {
-    try {
-      final snapshot = await _db
-          .collection('quiz_results')
-          .where('userId', isEqualTo: userId)
-          .orderBy('createdAt', descending: true)
-          .get();
-
-      if (snapshot.docs.isEmpty) {
-        throw Exception('No quiz history found');
-      }
-
-      final Map<String, List<int>> subjectScores = {};
-
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final subject = data['subject'] as String;
-        final percentage = data['percentage'] as int;
-
-        subjectScores.putIfAbsent(subject, () => []);
-        subjectScores[subject]!.add(percentage);
-      }
-
-      String weakestSubject = '';
-      int lowestAverage = 101;
-
-      subjectScores.forEach((subject, scores) {
-        final avg = scores.reduce((a, b) => a + b) ~/ scores.length;
-        if (avg < lowestAverage) {
-          lowestAverage = avg;
-          weakestSubject = subject;
-        }
-      });
-
-      String recommendedDifficulty;
-      if (lowestAverage < 60) {
-        recommendedDifficulty = 'Easy';
-      } else if (lowestAverage < 80) {
-        recommendedDifficulty = 'Medium';
-      } else {
-        recommendedDifficulty = 'Hard';
-      }
-
-      final questions =
-      await getQuestions(weakestSubject, recommendedDifficulty);
-
-      return {
-        'subject': weakestSubject,
-        'difficulty': recommendedDifficulty,
-        'averageScore': lowestAverage,
-        'questions': questions,
-      };
-    } catch (e) {
-      print('❌ ERROR AI RECOMMENDATION: $e');
-      rethrow;
+      print('❌ ERROR SAVING QUIZ RESULT: $e');
     }
   }
 }

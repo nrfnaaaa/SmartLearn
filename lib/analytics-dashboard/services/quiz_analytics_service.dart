@@ -3,43 +3,26 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/analytics_data.dart';
 
 class QuizAnalyticsService {
-  final _firestore = FirebaseFirestore.instance;
-  final _auth = FirebaseAuth.instance;
+  [cite_start]final _firestore = FirebaseFirestore.instance; [cite: 41]
+  [cite_start]final _auth = FirebaseAuth.instance; [cite: 41]
 
   Future<List<Map<String, dynamic>>> fetchAttempts() async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) return _getMockData();
+  try {
+  [cite_start]final user = _auth.currentUser; [cite: 42]
+  if (user == null) return [];
 
-      final snapshot = await _firestore
-          .collection('quiz_results')
-          .doc(user.uid)
-          .collection('attempts')
-          .orderBy('timestamp')
-          .get();
+  [cite_start]// Matches the path used in QuizStorageService [cite: 52]
+  final snapshot = await _firestore
+      .collection('quiz_results')
+      .doc(user.uid)
+      .collection('attempts')
+      .orderBy('timestamp', descending: true)
+  [cite_start].get(); [cite: 43]
 
-      if (snapshot.docs.isEmpty) {
-        return _getMockData(); // Fallback to mock data for testing
-      }
-
-      return snapshot.docs.map((doc) => doc.data()).toList();
-    } catch (e) {
-      print("Error fetching from Firebase: $e");
-      return _getMockData(); // Return mock data on error so UI doesn't break
-    }
+  [cite_start]return snapshot.docs.map((doc) => doc.data()).toList(); [cite: 45]
+  } catch (e) {
+  [cite_start]print("Error fetching results: $e"); [cite: 46]
+  return [];
   }
-
-  Future<AnalyticsData?> getAnalyticsSummary() async {
-    final attempts = await fetchAttempts();
-    return calculateAnalytics(attempts);
-  }
-
-  List<Map<String, dynamic>> _getMockData() {
-    return [
-      {'topic': 'Physics', 'score': 4, 'total': 10, 'nextDifficulty': 'Medium', 'timestamp': DateTime.now()},
-      {'topic': 'Mathematics', 'score': 9, 'total': 10, 'nextDifficulty': 'Hard', 'timestamp': DateTime.now()},
-      {'topic': 'Computer Science', 'score': 5, 'total': 10, 'nextDifficulty': 'Medium', 'timestamp': DateTime.now()},
-      {'topic': 'Physics', 'score': 3, 'total': 10, 'nextDifficulty': 'Easy', 'timestamp': DateTime.now()},
-    ];
   }
 }

@@ -47,34 +47,34 @@ flutter --version
 
 🚀 Getting Started
 
-**1. Clone the Repository**
+1. Clone the Repository
 bash
 git clone https://github.com/nrfnaaaa/SmartLearn.git
 cd SmartLearn
 
-**2. Install Dependencies**
+2. Install Dependencies
 bash
 flutter pub get
 
-**3. Firebase Setup**
+3. Firebase Setup
 Step 1 – Create Firebase Project
 
-- Go to Firebase Console
-- Click Add project → Name it (e.g., SmartLearn)
+Go to Firebase Console
+Click Add project → Name it (e.g., SmartLearn)
 
 Step 2 – Add Android App
 
-- Open Project Settings → Add app → Android
+Open Project Settings → Add app → Android
 
-- Enter Android package name (check android/app/build.gradle)
+Enter Android package name (check android/app/build.gradle)
 
-- Register the app
+Register the app
 
 Step 3 – Download Config File
 
-- Download google-services.json
+Download google-services.json
 
-- Place it in: android/app/google-services.json
+Place it in: android/app/google-services.json
 
 Step 4 – Enable Firebase Services
 In Firebase Console, enable:
@@ -97,3 +97,4 @@ Make sure an Android emulator is running or a physical device is connected, then
 
 bash
 flutter run
+

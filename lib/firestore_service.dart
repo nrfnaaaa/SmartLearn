@@ -18,7 +18,7 @@ class FirestoreService {
           .where('difficulty', isEqualTo: difficulty)
           .get();
 
-      return snapshot.docs.map((doc) {
+      return snapshot.docs.map<QuizQuestion>((doc) {
         final data = doc.data();
 
         return QuizQuestion(
@@ -28,11 +28,14 @@ class FirestoreService {
           correctAnswer: data['correctAnswer'] as int,
           subject: data['subject'] as String,
           difficulty: data['difficulty'] as String,
+
+          // ✅ REQUIRED FIELD FIX
+          lecturerId: data['lecturerId'] as String,
         );
       }).toList();
     } catch (e) {
       print('❌ ERROR FETCH QUESTIONS: $e');
-      return [];
+      return <QuizQuestion>[]; // ✅ typed empty list
     }
   }
 
@@ -66,9 +69,7 @@ class FirestoreService {
   /* =========================================================
    * 🤖 AI RECOMMENDATION (EXPLAINABLE)
    * ========================================================= */
-  Future<Map<String, dynamic>> getAIRecommendation(
-      String userId,
-      ) async {
+  Future<Map<String, dynamic>> getAIRecommendation(String userId) async {
     try {
       final snapshot = await _db
           .collection('quiz_results')
@@ -80,7 +81,6 @@ class FirestoreService {
         throw Exception('No quiz history found');
       }
 
-      /// 🔹 Collect scores by subject
       final Map<String, List<int>> subjectScores = {};
 
       for (var doc in snapshot.docs) {
@@ -92,21 +92,17 @@ class FirestoreService {
         subjectScores[subject]!.add(percentage);
       }
 
-      /// 🔹 Find weakest subject (lowest average)
       String weakestSubject = '';
       int lowestAverage = 101;
 
       subjectScores.forEach((subject, scores) {
-        final avg =
-            scores.reduce((a, b) => a + b) ~/ scores.length;
-
+        final avg = scores.reduce((a, b) => a + b) ~/ scores.length;
         if (avg < lowestAverage) {
           lowestAverage = avg;
           weakestSubject = subject;
         }
       });
 
-      /// 🔹 Decide difficulty
       String recommendedDifficulty;
       if (lowestAverage < 60) {
         recommendedDifficulty = 'Easy';
@@ -116,11 +112,8 @@ class FirestoreService {
         recommendedDifficulty = 'Hard';
       }
 
-      /// 🔹 Fetch recommended questions
-      final questions = await getQuestions(
-        weakestSubject,
-        recommendedDifficulty,
-      );
+      final questions =
+      await getQuestions(weakestSubject, recommendedDifficulty);
 
       return {
         'subject': weakestSubject,

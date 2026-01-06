@@ -1,5 +1,3 @@
-//ai_explanation_screen.dart
-
 import 'package:flutter/material.dart';
 import 'package:se_lab_project/firestore_service.dart';
 import 'package:se_lab_project/ai-quiz/quiz_question_screen.dart';
@@ -17,15 +15,21 @@ class AIExplanationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String subject = recommendation['subject'];
-    final String difficulty = recommendation['difficulty'];
-    final double avgScore =
-    (recommendation['averageScore'] ?? 0).toDouble();
+    final String difficulty = recommendation['difficulty'] ?? recommendation['recommendedDifficulty'];
+    final double avgScore = (recommendation['averageScore'] ?? 0).toDouble();
+    final String priority = recommendation['priority'] ?? 'MEDIUM';
+    final int targetScore = recommendation['targetScore'] ?? 80;
+    final String description = recommendation['description'] ?? recommendation['reason'] ?? '';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F3FF),
       appBar: AppBar(
         title: const Text('AI Recommendation'),
         backgroundColor: const Color(0xFFB14DFF),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -44,8 +48,7 @@ class AIExplanationScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.auto_awesome,
-                      color: Colors.white, size: 36),
+                  const Icon(Icons.auto_awesome, color: Colors.white, size: 36),
                   const SizedBox(height: 12),
                   const Text(
                     'Why this recommendation?',
@@ -57,7 +60,9 @@ class AIExplanationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Based on your previous quiz attempts, '
+                    description.isNotEmpty
+                        ? description
+                        : 'Based on your previous quiz attempts, '
                         'your average score for $subject is '
                         '${avgScore.toStringAsFixed(1)}%. '
                         'This indicates that you may benefit from '
@@ -80,15 +85,29 @@ class AIExplanationScreen extends StatelessWidget {
               value: subject,
             ),
             _infoTile(
-              icon: Icons.trending_down,
+              icon: Icons.trending_up,
+              title: 'Priority Level',
+              value: priority,
+              color: _getPriorityColor(priority),
+            ),
+            _infoTile(
+              icon: Icons.speed,
               title: 'Suggested Difficulty',
               value: difficulty,
+              color: _getDifficultyColor(difficulty),
             ),
             _infoTile(
               icon: Icons.percent,
-              title: 'Your Average Score',
+              title: 'Your Current Score',
               value: '${avgScore.toStringAsFixed(1)}%',
             ),
+            if (targetScore > 0)
+              _infoTile(
+                icon: Icons.flag,
+                title: 'Target Score',
+                value: '$targetScore%',
+                color: Colors.green,
+              ),
 
             const Spacer(),
 
@@ -102,7 +121,7 @@ class AIExplanationScreen extends StatelessWidget {
                   style: TextStyle(fontSize: 16),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF5B6CFF),
+                  backgroundColor: _getDifficultyColor(difficulty),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -111,8 +130,7 @@ class AIExplanationScreen extends StatelessWidget {
                 onPressed: () async {
                   final firestoreService = FirestoreService();
 
-                  final questions =
-                  await firestoreService.getQuestions(
+                  final questions = await firestoreService.getQuestions(
                     subject,
                     difficulty,
                   );
@@ -120,8 +138,7 @@ class AIExplanationScreen extends StatelessWidget {
                   if (questions.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content:
-                        Text('No questions found for this quiz'),
+                        content: Text('No questions found for this quiz'),
                       ),
                     );
                     return;
@@ -144,30 +161,22 @@ class AIExplanationScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            /// 📊 VIEW PAST RESULTS (OPTIONAL)
+            /// 🔙 BACK TO RECOMMENDATIONS
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                icon: const Icon(Icons.history),
-                label: const Text('View Past Results'),
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Back to All Recommendations'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.deepPurple,
-                  side:
-                  const BorderSide(color: Colors.deepPurple),
-                  padding:
-                  const EdgeInsets.symmetric(vertical: 14),
+                  side: const BorderSide(color: Colors.deepPurple),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Past results screen can be added later',
-                      ),
-                    ),
-                  );
+                  Navigator.pop(context);
                 },
               ),
             ),
@@ -177,11 +186,38 @@ class AIExplanationScreen extends StatelessWidget {
     );
   }
 
+  Color _getPriorityColor(String priority) {
+    switch (priority.toUpperCase()) {
+      case 'HIGH':
+        return Colors.red;
+      case 'MEDIUM':
+        return Colors.orange;
+      case 'LOW':
+        return Colors.green;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  Color _getDifficultyColor(String difficulty) {
+    switch (difficulty.toLowerCase()) {
+      case 'easy':
+        return Colors.green;
+      case 'medium':
+        return Colors.orange;
+      case 'hard':
+        return Colors.red;
+      default:
+        return const Color(0xFF5B6CFF);
+    }
+  }
+
   /// 🔹 INFO TILE
   Widget _infoTile({
     required IconData icon,
     required String title,
     required String value,
+    Color? color,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -190,10 +226,17 @@ class AIExplanationScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Row(
           children: [
-            Icon(icon, color: Colors.deepPurple),
+            Icon(icon, color: color ?? Colors.deepPurple),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -205,8 +248,9 @@ class AIExplanationScreen extends StatelessWidget {
             ),
             Text(
               value,
-              style: const TextStyle(
-                color: Colors.black54,
+              style: TextStyle(
+                color: color ?? Colors.black54,
+                fontWeight: color != null ? FontWeight.bold : FontWeight.normal,
               ),
             ),
           ],

@@ -1,3 +1,4 @@
+// lecturer_profile_screen.dart
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -70,7 +71,7 @@ class LecturerProfileScreen extends StatelessWidget {
   }
 
   Widget _buildWithUserData(BuildContext context, AppUser user) {
-    // Calculate join date string
+    // Calculate join date string (you should get this from Firestore if available)
     final createdAt = DateTime.now();
     final joinDate = "${createdAt.day}/${createdAt.month}/${createdAt.year}";
 
@@ -93,6 +94,7 @@ class LecturerProfileScreen extends StatelessWidget {
             safeRole,
             safeDepartment,
             joinDate,
+            user, // Pass the user object
           ),
           const SizedBox(height: 24),
           Padding(
@@ -125,7 +127,7 @@ class LecturerProfileScreen extends StatelessWidget {
 
   // ================= HEADER =================
   Widget _buildCurvedHeader(BuildContext context, String fullName,
-      String email, String role, String department, String joinDate) {
+      String email, String role, String department, String joinDate, AppUser user) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.only(
@@ -148,24 +150,57 @@ class LecturerProfileScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Row: Back + Settings
+          // Top Row: Custom Back Arrow + Settings
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _headerIcon(
-                icon: Icons.arrow_back,
+              // Custom Back Arrow (as requested)
+              GestureDetector(
                 onTap: () => Navigator.pop(context),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Center(
+                    child: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
               ),
-              _headerIcon(
-                icon: Icons.settings,
+
+              // Settings Icon
+              GestureDetector(
                 onTap: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const SettingsScreen(),
+                      builder: (_) => SettingsScreen(
+                        currentUser: user, // Pass the user to SettingsScreen
+                      ),
                     ),
                   );
                 },
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Center(
+                    child: Icon(
+                      Icons.settings,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -231,21 +266,6 @@ class LecturerProfileScreen extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _headerIcon({required IconData icon, required VoidCallback onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.2),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: Colors.white),
       ),
     );
   }
@@ -396,7 +416,7 @@ class LecturerProfileScreen extends StatelessWidget {
               ),
               _statBox(
                 label: 'Total Downloads',
-                value: '0', // Placeholder
+                value: '0', // Placeholder - you might want to fetch this from Firestore
                 gradientColors: [Colors.purple.shade200, Colors.purple.shade400],
                 icon: Icons.download,
               ),
@@ -473,11 +493,58 @@ class LecturerProfileScreen extends StatelessWidget {
           ),
         ),
         onPressed: () async {
-          // Use the provided onLogout callback if available, otherwise use Firebase
-          if (onLogout != null) {
-            onLogout!();
-          } else {
-            await FirebaseAuth.instance.signOut();
+          // Show confirmation dialog
+          final shouldLogout = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Logout'),
+              content: const Text('Are you sure you want to logout?'),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Logout',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          if (shouldLogout == true) {
+            // Use the provided onLogout callback if available, otherwise use Firebase
+            if (onLogout != null) {
+              onLogout!();
+            } else {
+              await FirebaseAuth.instance.signOut();
+            }
+
+            // Show success message
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Logged out successfully'),
+                backgroundColor: Colors.green,
+              ),
+            );
+
+            // Navigate to login screen or home
+            Navigator.pop(context);
           }
         },
       ),

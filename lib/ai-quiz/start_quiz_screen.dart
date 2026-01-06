@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:se_lab_project/firestore_service.dart';
 import 'quiz_question_screen.dart';
+import 'ai_quiz_screen.dart'; // Import AIQuizScreen
 
 class StartQuizScreen extends StatefulWidget {
   final String userId;
@@ -175,8 +176,13 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: () {
-                          setState(() => selectedSubject = 'Physics');
-                          _startQuiz('Medium');
+                          // Navigate to AIQuizScreen instead of starting quiz directly
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => AIQuizScreen(userId: widget.userId),
+                            ),
+                          );
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,

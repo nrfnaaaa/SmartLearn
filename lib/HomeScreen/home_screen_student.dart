@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:se_lab_project/learning_materials/student_learning_materials_page.dart';
 import 'package:se_lab_project/profile/profile.dart';
 import 'package:se_lab_project/learning_materials/models.dart';
@@ -25,13 +26,13 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
   int _currentIndex = 0;
   final MaterialService _materialService = MaterialService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
   final AIRecommendationService _aiService = AIRecommendationService();
 
   bool _loadingAI = false;
 
   String get username => widget.user.fullName;
-
-  /// userId → username sahaja (nadiaasaian)
+  String get userEmail => widget.user.email;
   String get userId => widget.user.email.split('@').first;
 
   // ================= NAVIGATION METHODS =================
@@ -45,7 +46,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => StartQuizScreen(userId: userId),
+          builder: (_) => StartQuizScreen(userId: userEmail),
         ),
       );
     } else if (index == 2) { // Analytics
@@ -83,7 +84,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     setState(() => _loadingAI = true);
 
     try {
-      final recommendation = await _aiService.getRecommendation(userId);
+      final recommendation = await _aiService.getRecommendation(userEmail);
 
       if (recommendation == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -98,7 +99,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         context,
         MaterialPageRoute(
           builder: (_) => AIExplanationScreen(
-            userId: userId,
+            userId: userEmail,
             recommendation: recommendation,
           ),
         ),
@@ -154,6 +155,100 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         ),
       ),
     );
+  }
+
+  // ================= DYNAMIC PERFORMANCE DATA =================
+
+  /// Stream to get user's quiz results for performance overview
+  Stream<List<Map<String, dynamic>>> get _quizResultsStream {
+    final user = _auth.currentUser;
+    if (user == null) return Stream.value([]);
+
+    return _firestore
+        .collection('quiz_results')
+        .where('userId', isEqualTo: user.email)
+        .orderBy('createdAt', descending: true)
+        .limit(20) // Get more attempts for subject-wise analysis
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map((doc) {
+      final data = doc.data();
+      return {
+        'id': doc.id,
+        'subject': data['subject'] ?? 'Unknown',
+        'difficulty': data['difficulty'] ?? 'Medium',
+        'score': data['score'] ?? 0,
+        'total': data['total'] ?? 10,
+        'percentage': data['percentage'] ?? 0,
+        'createdAt': (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      };
+    }).toList());
+  }
+
+  /// Calculate overall average score from quiz results
+  Stream<double> get _overallAverageScoreStream {
+    return _quizResultsStream.map((results) {
+      if (results.isEmpty) return 0.0;
+      final totalPercentage = results.fold(0.0, (sum, result) => sum + (result['percentage'] ?? 0).toDouble());
+      return totalPercentage / results.length;
+    });
+  }
+
+  /// Get total quizzes taken
+  Stream<int> get _quizzesTakenStream {
+    return _quizResultsStream.map((results) => results.length);
+  }
+
+  /// Get subject-wise percentages
+  Stream<List<Map<String, dynamic>>> get _subjectWisePerformanceStream {
+    return _quizResultsStream.map((results) {
+      if (results.isEmpty) return [];
+
+      final subjectData = <String, List<double>>{};
+
+      // Group percentages by subject
+      for (final result in results) {
+        final subject = result['subject'] ?? 'Unknown';
+        final percentage = (result['percentage'] ?? 0).toDouble();
+
+        if (!subjectData.containsKey(subject)) {
+          subjectData[subject] = [];
+        }
+        subjectData[subject]!.add(percentage);
+      }
+
+      // Calculate average for each subject
+      final subjectList = <Map<String, dynamic>>[];
+      subjectData.forEach((subject, percentages) {
+        final average = percentages.reduce((a, b) => a + b) / percentages.length;
+        final quizCount = percentages.length;
+
+        subjectList.add({
+          'subject': subject,
+          'average': average,
+          'quizCount': quizCount,
+        });
+      });
+
+      // Sort by average score (descending)
+      subjectList.sort((a, b) => (b['average'] as double).compareTo(a['average'] as double));
+
+      return subjectList;
+    });
+  }
+
+  /// Get best subject based on average score
+  Stream<Map<String, dynamic>> get _bestSubjectStream {
+    return _subjectWisePerformanceStream.map((subjectList) {
+      if (subjectList.isEmpty) {
+        return {'subject': 'None', 'score': 0};
+      }
+
+      final bestSubject = subjectList.first;
+      return {
+        'subject': bestSubject['subject'] ?? 'Unknown',
+        'score': (bestSubject['average'] as double).round()
+      };
+    });
   }
 
   // ================= HEADER =================
@@ -263,7 +358,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => StartQuizScreen(userId: userId),
+                        builder: (_) => StartQuizScreen(userId: userEmail),
                       ),
                     );
                   },
@@ -313,33 +408,220 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  // ================= PERFORMANCE OVERVIEW =================
+  // ================= PERFORMANCE OVERVIEW (DYNAMIC) =================
   Widget buildPerformanceOverview() {
     return buildWhiteCard(
       title: 'Performance Overview',
       child: Column(
         children: [
-          Row(
+          // Stats Row
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _quizResultsStream,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return Row(
+                  children: [
+                    Expanded(child: _buildLoadingStat()),
+                    const SizedBox(width: 12),
+                    Expanded(child: _buildLoadingStat()),
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  // Overall Average Score
+                  StreamBuilder<double>(
+                    stream: _overallAverageScoreStream,
+                    builder: (context, avgSnapshot) {
+                      final avgScore = avgSnapshot.data ?? 0.0;
+                      return buildPerformanceStat(
+                        title: 'Overall Average',
+                        value: '${avgScore.round()}%',
+                        bg: const Color(0xFFE9FFF1),
+                        color: avgScore >= 70 ? Colors.green :
+                        avgScore >= 50 ? Colors.orange : Colors.red,
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  // Quizzes Taken
+                  StreamBuilder<int>(
+                    stream: _quizzesTakenStream,
+                    builder: (context, countSnapshot) {
+                      final quizzesTaken = countSnapshot.data ?? 0;
+                      return buildPerformanceStat(
+                        title: 'Quizzes Taken',
+                        value: '$quizzesTaken',
+                        bg: const Color(0xFFEAF3FF),
+                        color: quizzesTaken >= 5 ? Colors.blue :
+                        quizzesTaken >= 2 ? Colors.blue.shade600 : Colors.blue.shade400,
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  // Best Subject
+                  StreamBuilder<Map<String, dynamic>>(
+                    stream: _bestSubjectStream,
+                    builder: (context, bestSnapshot) {
+                      final bestSubject = bestSnapshot.data ?? {'subject': 'None', 'score': 0};
+                      final bestScore = bestSubject['score'] ?? 0;
+                      return buildPerformanceStat(
+                        title: 'Best Subject',
+                        value: bestSubject['subject']?.toString() ?? 'None',
+                        bg: const Color(0xFFFFF2E0),
+                        color: Colors.orange,
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+
+          const SizedBox(height: 16),
+
+          // Subject-wise Performance
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _subjectWisePerformanceStream,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return Column(
+                  children: [
+                    _buildLoadingSubjectRow(),
+                    const SizedBox(height: 8),
+                    _buildLoadingSubjectRow(),
+                    const SizedBox(height: 8),
+                    _buildLoadingSubjectRow(),
+                  ],
+                );
+              }
+
+              if (snapshot.hasError) {
+                return const Center(
+                  child: Text(
+                    'Error loading subject data',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                );
+              }
+
+              final subjectList = snapshot.data ?? [];
+
+              if (subjectList.isEmpty) {
+                return Column(
+                  children: [
+                    Icon(Icons.quiz_outlined, size: 60, color: Colors.grey[400]),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'No quiz attempts yet',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Start your first quiz to see performance data',
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Subject-wise Performance',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...subjectList.map((subjectData) => buildSubjectRow(
+                    subject: subjectData['subject']?.toString() ?? 'Unknown',
+                    percentage: (subjectData['average'] as double?) ?? 0.0,
+                    quizCount: (subjectData['quizCount'] as int?) ?? 0,
+                  )).toList(),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadingStat() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey[100],
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 60,
+            height: 12,
+            color: Colors.grey[300],
+            margin: const EdgeInsets.only(bottom: 8),
+          ),
+          Container(
+            width: 40,
+            height: 22,
+            color: Colors.grey[200],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadingSubjectRow() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey[100],
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 100,
+                  height: 16,
+                  color: Colors.grey[300],
+                  margin: const EdgeInsets.only(bottom: 8),
+                ),
+                Container(
+                  width: 80,
+                  height: 12,
+                  color: Colors.grey[200],
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              buildPerformanceStat(
-                title: 'Average Score',
-                value: '73%',
-                bg: const Color(0xFFE9FFF1),
-                color: Colors.green,
+              Container(
+                width: 60,
+                height: 16,
+                color: Colors.grey[300],
+                margin: const EdgeInsets.only(bottom: 8),
               ),
-              const SizedBox(width: 12),
-              buildPerformanceStat(
-                title: 'Quizzes Taken',
-                value: '3',
-                bg: const Color(0xFFEAF3FF),
-                color: Colors.blue,
+              Container(
+                width: 80,
+                height: 6,
+                color: Colors.grey[200],
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          buildQuizRow('Physics', 'Hard', '2025-11-27', 5),
-          buildQuizRow('Mathematics', 'Hard', '2025-11-28', 7),
-          buildQuizRow('Computer Science', 'Medium', '2025-11-29', 10),
         ],
       ),
     );
@@ -363,7 +645,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
             const SizedBox(height: 8),
             Text(value,
                 style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: color)),
           ],
@@ -372,14 +654,18 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  Widget buildQuizRow(
-      String subject, String difficulty, String date, int score) {
+  Widget buildSubjectRow({
+    required String subject,
+    required double percentage,
+    required int quizCount,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFFF9FAFB),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200, width: 1),
       ),
       child: Row(
         children: [
@@ -387,28 +673,61 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(subject,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: _getSubjectColor(subject),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    Text(
+                      subject,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 4),
-                Text('$difficulty • $date',
-                    style: const TextStyle(
-                        fontSize: 12, color: Colors.black54)),
+                Text(
+                  '$quizCount ${quizCount == 1 ? 'quiz' : 'quizzes'} taken',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                  ),
+                ),
               ],
             ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('$score/10',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                '${percentage.round()}%',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: percentage >= 80 ? Colors.green :
+                  percentage >= 60 ? Colors.orange : Colors.red,
+                ),
+              ),
               const SizedBox(height: 6),
               SizedBox(
-                width: 80,
+                width: 100,
                 child: LinearProgressIndicator(
-                  value: score / 10,
-                  minHeight: 6,
+                  value: percentage / 100,
+                  minHeight: 8,
                   backgroundColor: Colors.grey.shade300,
-                  valueColor: const AlwaysStoppedAnimation(Color(0xFF6A5ACD)),
+                  borderRadius: BorderRadius.circular(4),
+                  valueColor: AlwaysStoppedAnimation(
+                    percentage >= 80 ? Colors.green :
+                    percentage >= 60 ? Colors.orange : Colors.red,
+                  ),
                 ),
               ),
             ],
@@ -416,6 +735,34 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         ],
       ),
     );
+  }
+
+  Color _getSubjectColor(String subject) {
+    final colors = {
+      'Mathematics': Colors.orange,
+      'Computer Science': Colors.blue,
+      'Physics': Colors.red,
+      'Chemistry': Colors.green,
+      'Biology': Colors.purple,
+      'English': Colors.teal,
+      'History': Colors.brown,
+      'Geography': Colors.indigo,
+    };
+
+    return colors[subject] ?? Colors.grey;
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return 'Recent';
+
+    final now = DateTime.now();
+    final difference = now.difference(date);
+
+    if (difference.inDays == 0) return 'Today';
+    if (difference.inDays == 1) return 'Yesterday';
+    if (difference.inDays < 7) return '${difference.inDays} days ago';
+
+    return '${date.day}/${date.month}/${date.year}';
   }
 
   // ================= LEARNING MATERIALS =================

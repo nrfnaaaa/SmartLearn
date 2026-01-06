@@ -25,8 +25,17 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
   bool _isLoading = true;
   String _selectedSubject = 'All';
   String _selectedDifficulty = 'All';
-  List<String> _subjects = ['All'];
+  List<String> _subjects = ['All']; // Initialize with 'All'
   final TextEditingController _searchController = TextEditingController();
+
+  // Fixed list of 5 subjects
+  final List<String> _availableSubjects = [
+    'Physics',
+    'Computer Science',
+    'English',
+    'Biology',
+    'Mathematics'
+  ];
 
   @override
   void initState() {
@@ -45,12 +54,16 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
 
       List<QuizQuestion> loadedQuestions = [];
       for (var doc in querySnapshot.docs) {
-        loadedQuestions.add(
-          QuizQuestion.fromFirestore(
-            doc.data() as Map<String, dynamic>,
-            doc.id,
-          ),
-        );
+        try {
+          loadedQuestions.add(
+            QuizQuestion.fromFirestore(
+              doc.data() as Map<String, dynamic>,
+              doc.id,
+            ),
+          );
+        } catch (e) {
+          print('Error parsing document ${doc.id}: $e');
+        }
       }
 
       setState(() {
@@ -73,14 +86,29 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
       Set<String> uniqueSubjects = {'All'};
       for (var doc in querySnapshot.docs) {
         final data = doc.data() as Map<String, dynamic>;
-        uniqueSubjects.add(data['subject'] as String);
+        final subject = data['subject'];
+        if (subject != null && subject is String && subject.isNotEmpty) {
+          uniqueSubjects.add(subject);
+        }
       }
 
+      // Ensure we have unique values only
+      final subjectsList = uniqueSubjects.toList();
+
       setState(() {
-        _subjects = uniqueSubjects.toList();
+        _subjects = subjectsList;
+        // Ensure _selectedSubject is valid
+        if (!_subjects.contains(_selectedSubject)) {
+          _selectedSubject = 'All';
+        }
       });
     } catch (e) {
       print('Error loading subjects: $e');
+      // Ensure we always have at least 'All'
+      setState(() {
+        _subjects = ['All'];
+        _selectedSubject = 'All';
+      });
     }
   }
 
@@ -104,12 +132,14 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
-    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _showDeleteDialog(String questionId, String questionText) {
@@ -208,16 +238,14 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _selectedSubject,
-                            items: _subjects.map((subject) {
-                              return DropdownMenuItem(
-                                value: subject,
-                                child: Text(subject),
-                              );
-                            }).toList(),
+                            isExpanded: true,
+                            items: _buildSubjectDropdownItems(),
                             onChanged: (value) {
-                              setState(() {
-                                _selectedSubject = value!;
-                              });
+                              if (value != null) {
+                                setState(() {
+                                  _selectedSubject = value;
+                                });
+                              }
                             },
                           ),
                         ),
@@ -234,16 +262,14 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _selectedDifficulty,
-                            items: ['All', 'Easy', 'Medium', 'Hard'].map((diff) {
-                              return DropdownMenuItem(
-                                value: diff,
-                                child: Text(diff),
-                              );
-                            }).toList(),
+                            isExpanded: true,
+                            items: _buildDifficultyDropdownItems(),
                             onChanged: (value) {
-                              setState(() {
-                                _selectedDifficulty = value!;
-                              });
+                              if (value != null) {
+                                setState(() {
+                                  _selectedDifficulty = value;
+                                });
+                              }
                             },
                           ),
                         ),
@@ -321,6 +347,49 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
         ],
       ),
     );
+  }
+
+  List<DropdownMenuItem<String>> _buildSubjectDropdownItems() {
+    // Combine unique subjects from database with our fixed list
+    Set<String> allSubjects = {'All'};
+
+    // Add subjects from database
+    for (final subject in _subjects) {
+      if (subject != 'All' && subject.isNotEmpty) {
+        allSubjects.add(subject);
+      }
+    }
+
+    // Add our fixed subjects
+    for (final subject in _availableSubjects) {
+      allSubjects.add(subject);
+    }
+
+    // Create dropdown items ensuring each value is unique
+    final items = <DropdownMenuItem<String>>[];
+
+    for (final subject in allSubjects.toList()..sort()) {
+      if (subject.isNotEmpty) {
+        items.add(
+          DropdownMenuItem(
+            value: subject,
+            child: Text(subject),
+          ),
+        );
+      }
+    }
+
+    return items;
+  }
+
+  List<DropdownMenuItem<String>> _buildDifficultyDropdownItems() {
+    const difficulties = ['All', 'Easy', 'Medium', 'Hard'];
+    return difficulties.map((diff) {
+      return DropdownMenuItem(
+        value: diff,
+        child: Text(diff),
+      );
+    }).toList();
   }
 
   Widget _buildQuestionCard(QuizQuestion question) {
@@ -637,6 +706,16 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
           text.toLowerCase().contains('dna') ||
           text.toLowerCase().contains('organism')) {
         result['subject'] = 'Biology';
+      } else if (text.toLowerCase().contains('program') ||
+          text.toLowerCase().contains('code') ||
+          text.toLowerCase().contains('algorithm') ||
+          text.toLowerCase().contains('software')) {
+        result['subject'] = 'Computer Science';
+      } else if (text.toLowerCase().contains('grammar') ||
+          text.toLowerCase().contains('literature') ||
+          text.toLowerCase().contains('write') ||
+          text.toLowerCase().contains('language')) {
+        result['subject'] = 'English';
       }
 
     } catch (e) {
@@ -689,14 +768,8 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
     String selectedSubject = isEditing ? question!.subject : 'Physics';
     String selectedDifficulty = isEditing ? question!.difficulty : 'Medium';
 
-    List<String> availableSubjects = _subjects.where((s) => s != 'All').toList();
-    if (availableSubjects.isEmpty) {
-      availableSubjects = ['Physics', 'Mathematics', 'Chemistry', 'Biology', 'Computer Science', 'English'];
-    }
-
-    // Add paste button functionality
-    bool showPasteHelper = false;
-    String pasteHelperText = '';
+    // Always use our fixed list of 5 subjects, sorted
+    List<String> availableSubjects = List.from(_availableSubjects)..sort();
 
     showDialog(
       context: context,
@@ -704,122 +777,12 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: Row(
-                children: [
-                  Text(isEditing ? 'Edit Question' : 'Add New Question'),
-                  const Spacer(),
-                  Tooltip(
-                    message: 'Paste question in any format',
-                    child: IconButton(
-                      icon: const Icon(Icons.paste),
-                      onPressed: () async {
-                        final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
-                        if (clipboardData?.text != null && clipboardData!.text!.isNotEmpty) {
-                          final parsed = _parsePastedQuestion(clipboardData.text!);
-
-                          // Update the form with parsed data
-                          questionController.text = parsed['question'] as String;
-                          selectedSubject = parsed['subject'] as String;
-
-                          final parsedOptions = parsed['options'] as List<String>;
-                          for (int i = 0; i < parsedOptions.length; i++) {
-                            optionControllers[i].text = parsedOptions[i];
-                          }
-
-                          final parsedCorrectAnswer = parsed['correctAnswer'] as int?;
-                          if (parsedCorrectAnswer != null) {
-                            selectedCorrectAnswer = parsedCorrectAnswer;
-                          }
-
-                          // Show helper text
-                          pasteHelperText = 'Question parsed successfully!';
-                          showPasteHelper = true;
-
-                          setState(() {});
-
-                          // Hide helper after 3 seconds
-                          Future.delayed(const Duration(seconds: 3), () {
-                            if (mounted && showPasteHelper) {
-                              setState(() {
-                                showPasteHelper = false;
-                              });
-                            }
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
+              title: Text(isEditing ? 'Edit Question' : 'Add New Question'),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Paste Helper
-                    if (showPasteHelper)
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.green[50],
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.green),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.check_circle, color: Colors.green, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                pasteHelperText,
-                                style: const TextStyle(color: Colors.green),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.close, size: 16),
-                              onPressed: () {
-                                setState(() => showPasteHelper = false);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    if (showPasteHelper) const SizedBox(height: 12),
-
-                    // Paste Instructions
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.blue[50],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
-                            children: [
-                              Icon(Icons.info, size: 16, color: Colors.blue),
-                              SizedBox(width: 8),
-                              Text(
-                                'Paste Formats Supported:',
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '• What is 2+2? [Correct: 4]\n'
-                                '• Capital of France? (Answer: Paris)\n'
-                                '• A) Option A B) Option B*\n'
-                                '• JSON: {"question": "...", "options": [...]}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Subject Dropdown
+                    // Subject Dropdown - Only show the 5 fixed subjects
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
@@ -855,12 +818,7 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                         child: DropdownButton<String>(
                           value: selectedDifficulty,
                           isExpanded: true,
-                          items: ['Easy', 'Medium', 'Hard'].map((diff) {
-                            return DropdownMenuItem(
-                              value: diff,
-                              child: Text(diff),
-                            );
-                          }).toList(),
+                          items: _buildDifficultyDialogItems(),
                           onChanged: (value) {
                             setState(() => selectedDifficulty = value!);
                           },
@@ -869,39 +827,22 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Question TextField with paste button
-                    TextField(
-                      controller: questionController,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: 'Question',
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.paste),
-                          onPressed: () async {
-                            final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
-                            if (clipboardData?.text != null && clipboardData!.text!.isNotEmpty) {
-                              final text = clipboardData.text!;
-                              questionController.text = text;
-                              final parsed = _parsePastedQuestion(text);
-                              if (parsed['question'] != text) {
-                                questionController.text = parsed['question'] as String;
-                                // Auto-fill options if detected
-                                final parsedOptions = parsed['options'] as List<String>;
-                                bool hasOptions = parsedOptions.any((opt) => opt.isNotEmpty);
-                                if (hasOptions) {
-                                  for (int i = 0; i < parsedOptions.length; i++) {
-                                    optionControllers[i].text = parsedOptions[i];
-                                  }
-                                }
-                                if (parsed['correctAnswer'] != null) {
-                                  selectedCorrectAnswer = parsed['correctAnswer'] as int?;
-                                }
-                                selectedSubject = parsed['subject'] as String;
-                                setState(() {});
-                              }
-                            }
-                          },
+                    // Question TextField - Fixed height box
+                    Container(
+                      height: 120, // Fixed height
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: TextField(
+                        controller: questionController,
+                        maxLines: null, // Allow unlimited lines within fixed container
+                        expands: true, // Fill the container
+                        textAlignVertical: TextAlignVertical.top,
+                        decoration: const InputDecoration(
+                          hintText: 'Enter your question here...',
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.all(12),
                         ),
                       ),
                     ),
@@ -924,17 +865,21 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: TextField(
-                                controller: optionControllers[index],
-                                decoration: InputDecoration(
-                                  hintText: 'Option ${String.fromCharCode(65 + index)}',
-                                  border: const OutlineInputBorder(),
-                                  suffixIcon: IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () {
-                                      optionControllers[index].clear();
-                                      setState(() {});
-                                    },
+                              child: Container(
+                                height: 50, // Fixed height for option boxes
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: TextField(
+                                  controller: optionControllers[index],
+                                  maxLines: null,
+                                  expands: true,
+                                  textAlignVertical: TextAlignVertical.top,
+                                  decoration: InputDecoration(
+                                    hintText: 'Option ${String.fromCharCode(65 + index)}',
+                                    border: InputBorder.none,
+                                    contentPadding: const EdgeInsets.all(12),
                                   ),
                                 ),
                               ),
@@ -971,13 +916,12 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                       return;
                     }
 
-                    // FIXED: Check for null using != null instead of operators
                     if (selectedCorrectAnswer == null) {
                       _showError('Please select the correct answer');
                       return;
                     }
 
-                    // FIXED: Check bounds after confirming it's not null
+                    // Check bounds after confirming it's not null
                     final correctAnswer = selectedCorrectAnswer!;
                     if (correctAnswer < 0 || correctAnswer >= optionControllers.length) {
                       _showError('Invalid correct answer selection');
@@ -989,11 +933,17 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                       return;
                     }
 
+                    // Validate subject is one of our allowed subjects
+                    if (!_availableSubjects.contains(selectedSubject)) {
+                      _showError('Please select a valid subject from the list');
+                      return;
+                    }
+
                     try {
                       final questionData = {
                         'question': questionController.text,
                         'options': optionControllers.map((c) => c.text).toList(),
-                        'correctAnswer': correctAnswer, // Use the non-null value
+                        'correctAnswer': correctAnswer,
                         'subject': selectedSubject,
                         'difficulty': selectedDifficulty,
                         'lecturerId': widget.user.uid,
@@ -1013,17 +963,20 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
 
                       Navigator.pop(context);
                       _loadQuestions(); // Refresh the list
+                      _loadSubjects(); // Refresh subjects
 
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            isEditing
-                                ? 'Question updated successfully'
-                                : 'Question added successfully',
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isEditing
+                                  ? 'Question updated successfully'
+                                  : 'Question added successfully',
+                            ),
+                            backgroundColor: Colors.green,
                           ),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
+                        );
+                      }
                     } catch (e) {
                       _showError('Failed to save question: $e');
                     }
@@ -1036,5 +989,16 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
         );
       },
     );
+  }
+
+  // Helper method to build difficulty dropdown items for dialog
+  List<DropdownMenuItem<String>> _buildDifficultyDialogItems() {
+    const difficulties = ['Easy', 'Medium', 'Hard'];
+    return difficulties.map((diff) {
+      return DropdownMenuItem(
+        value: diff,
+        child: Text(diff),
+      );
+    }).toList();
   }
 }

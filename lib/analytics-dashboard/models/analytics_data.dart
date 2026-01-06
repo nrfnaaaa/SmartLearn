@@ -3,58 +3,41 @@ class AnalyticsData {
   final int totalQuizzes;
   final double improvement;
   final double avgTime;
+
+  final List<double> performanceOverTime;
+  final Map<String, double> topicPerformance;
+  final Map<String, double> difficultyDistribution;
+
+  final List<String> strongTopics;
   final List<String> weakTopics;
-  final List<String> masteredTopics;
+  final List<RecentActivity> recentActivities;
 
   AnalyticsData({
     required this.avgScore,
     required this.totalQuizzes,
     required this.improvement,
     required this.avgTime,
-    this.weakTopics = const [],
-    this.masteredTopics = const [],
+    required this.performanceOverTime,
+    required this.topicPerformance,
+    required this.difficultyDistribution,
+    required this.strongTopics,
+    required this.weakTopics,
+    required this.recentActivities,
   });
 }
 
-AnalyticsData calculateAnalytics(List<Map<String, dynamic>> attempts) {
-  if (attempts.isEmpty) {
-    return AnalyticsData(
-      avgScore: 0,
-      totalQuizzes: 0,
-      improvement: 0,
-      avgTime: 0,
-    );
-  }
+class RecentActivity {
+  final String topic;
+  final String difficulty;
+  final String date;
+  final int score;
+  final int total;
 
-  double totalPercentage = 0;
-  Map<String, List<double>> topicScores = {};
-
-  for (var a in attempts) {
-    double score = (a['score'] / a['total']) * 100;
-    totalPercentage += score;
-    
-    String topic = a['topic'] ?? 'General';
-    topicScores.putIfAbsent(topic, () => []).add(score);
-  }
-
-  List<String> weak = [];
-  List<String> mastered = [];
-
-  topicScores.forEach((topic, scores) {
-    double avg = scores.reduce((a, b) => a + b) / scores.length;
-    if (avg < 60) {
-      weak.add(topic);
-    } else if (avg >= 85) {
-      mastered.add(topic);
-    }
+  RecentActivity({
+    required this.topic,
+    required this.difficulty,
+    required this.date,
+    required this.score,
+    required this.total,
   });
-
-  return AnalyticsData(
-    avgScore: totalPercentage / attempts.length,
-    totalQuizzes: attempts.length,
-    improvement: 15,
-    avgTime: 8.2,
-    weakTopics: weak,
-    masteredTopics: mastered,
-  );
 }

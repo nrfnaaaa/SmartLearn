@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:fl_chart/fl_chart.dart';
 import '../services/quiz_analytics_service.dart';
 import '../models/analytics_data.dart';
-import 'package:fl_chart/fl_chart.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -12,12 +12,12 @@ class AnalyticsScreen extends StatefulWidget {
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   final _service = QuizAnalyticsService();
-  late Future<List<Map<String, dynamic>>> _future;
+  late Future<AnalyticsData> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _service.fetchAttempts();
+    _future = _service.fetchAnalytics();
   }
 
   @override
@@ -25,57 +25,64 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7FB),
       appBar: AppBar(
-        title: const Text("Analytics Dashboard"),
+        title: const Text('Analytics Dashboard'),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0,
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+      body: FutureBuilder<AnalyticsData>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-
           if (snapshot.hasError) {
-            return Center(child: Text("Error: ${snapshot.error}"));
+            return const Center(child: Text('Failed to load analytics'));
           }
 
-          final attempts = snapshot.data ?? [];
-          final analytics = calculateAnalytics(attempts);
-
+          final data = snapshot.data!;
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Performance Summary", 
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                _summaryCards(analytics),
-                
-                const SizedBox(height: 32),
-                const Text("Score Progress", 
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                SizedBox(height: 200, child: _performanceOverTime(attempts)),
-                
-                const SizedBox(height: 32),
-                const Text("Performance by Topic", 
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                SizedBox(height: 200, child: _performanceByTopic(attempts)),
-                
-                const SizedBox(height: 32),
-                const Text("Difficulty Distribution", 
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                SizedBox(height: 200, child: _difficultyPie(attempts)),
-                
-                const SizedBox(height: 32),
-                const Text("Recent Quizzes", 
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                _recentActivity(attempts),
+                _header(),
+                const SizedBox(height: 20),
+                _summaryCards(data),
+                const SizedBox(height: 24),
+                _sectionTitle('Performance Over Time'),
+                const SizedBox(height: 8),
+                sectionCard(
+                  child: SizedBox(height: 240, child: _lineChart(data)),
+                ),
+                const SizedBox(height: 24),
+                _sectionTitle('Performance by Topic'),
+                const SizedBox(height: 8),
+                sectionCard(
+                  child: SizedBox(height: 240, child: _barChart(data)),
+                ),
+                const SizedBox(height: 24),
+                _sectionTitle('Difficulty Distribution'),
+                const SizedBox(height: 8),
+                sectionCard(
+                  child: SizedBox(height: 200, child: _pieChart(data)),
+                ),
+                const SizedBox(height: 24),
+                _sectionTitle('Topic Insights'),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _topicCard('Strong Areas', data.strongTopics, Colors.green),
+                    const SizedBox(width: 12),
+                    _topicCard('Needs Practice', data.weakTopics, Colors.red),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                _sectionTitle('Recent Activity'),
+                const SizedBox(height: 8),
+                _recentActivity(data),
+                const SizedBox(height: 20),
               ],
             ),
           );
@@ -83,151 +90,258 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
     );
   }
-}
 
-Widget _summaryCards(AnalyticsData data) {
-  return GridView.count(
-    crossAxisCount: 2,
-    shrinkWrap: true,
-    physics: const NeverScrollableScrollPhysics(),
-    crossAxisSpacing: 12,
-    mainAxisSpacing: 12,
-    childAspectRatio: 1.5,
-    children: [
-      _infoCard("Avg Score", "${data.avgScore.toStringAsFixed(0)}%", Colors.blue),
-      _infoCard("Quizzes", "${data.totalQuizzes}", Colors.purple),
-      _infoCard("Weak Topics", "${data.weakTopics.length}", Colors.redAccent),
-      _infoCard("Avg Time", "${data.avgTime} min", Colors.orange),
-    ],
-  );
-}
+  /* ---------------- HEADER ---------------- */
+  Widget _header() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF4A6CF7), Color(0xFF9B5CF6)],
+        ),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Performance Analytics',
+            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Track your progress and identify areas for improvement',
+            style: TextStyle(color: Colors.white70),
+          ),
+        ],
+      ),
+    );
+  }
 
-Widget _infoCard(String title, String value, Color color) {
-  return Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
-      gradient: LinearGradient(colors: [color, color.withOpacity(0.7)]),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
+  /* ---------------- SUMMARY CARDS ---------------- */
+  Widget _summaryCards(AnalyticsData data) {
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 1.3,
       children: [
-        Text(title, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        const SizedBox(height: 4),
-        Text(value,
-            style: const TextStyle(
-                fontSize: 20, color: Colors.white, fontWeight: FontWeight.bold)),
+        _statCard('Avg Score', '${data.avgScore}%', Icons.bar_chart, [Colors.blue, Colors.blueAccent]),
+        _statCard('Quizzes', '${data.totalQuizzes}', Icons.quiz, [Colors.purple, Colors.deepPurple]),
+        _statCard('Improvement', '+${data.improvement}%', Icons.trending_up, [Colors.green, Colors.teal]),
+        _statCard('Avg Time', '${data.avgTime}m', Icons.timer, [Colors.orange, Colors.deepOrange]),
       ],
-    ),
-  );
-}
-
-Widget _performanceOverTime(List attempts) {
-  if (attempts.isEmpty) return const Center(child: Text("No data"));
-  return LineChart(
-    LineChartData(
-      gridData: const FlGridData(show: false),
-      titlesData: const FlTitlesData(show: false),
-      borderData: FlBorderData(show: false),
-      lineBarsData: [
-        LineChartBarData(
-          spots: List.generate(attempts.length, (i) {
-            final a = attempts[i];
-            double score = (a['score'] ?? 0).toDouble();
-            double total = (a['total'] ?? 1).toDouble();
-            return FlSpot(i.toDouble(), (score / total) * 100);
-          }),
-          isCurved: true,
-          dotData: const FlDotData(show: true),
-          color: Colors.indigo,
-          barWidth: 3,
-        ),
-      ],
-    ),
-  );
-}
-
-Widget _performanceByTopic(List attempts) {
-  if (attempts.isEmpty) return const Center(child: Text("No data"));
-  final Map<String, List<double>> topicScores = {};
-
-  for (var a in attempts) {
-    double score = (a['score'] ?? 0).toDouble();
-    double total = (a['total'] ?? 1).toDouble();
-    final percent = (score / total) * 100;
-    topicScores.putIfAbsent(a['topic'] ?? 'Unknown', () => []).add(percent);
+    );
   }
 
-  return BarChart(
-    BarChartData(
-      borderData: FlBorderData(show: false),
-      titlesData: const FlTitlesData(show: false),
-      barGroups: topicScores.entries.map((e) {
-        final avg = e.value.reduce((a, b) => a + b) / e.value.length;
-        return BarChartGroupData(
-          x: topicScores.keys.toList().indexOf(e.key),
-          barRods: [
-            BarChartRodData(
-              toY: avg,
-              color: Colors.deepPurple,
-              width: 16,
-              borderRadius: BorderRadius.circular(4),
-            )
+  Widget _statCard(String title, String value, IconData icon, List<Color> colors) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(colors: colors),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Colors.white, size: 28),
+          const Spacer(),
+          Text(title, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /* ---------------- COMMON ---------------- */
+  Widget sectionCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.withOpacity(0.15)),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _sectionTitle(String title) {
+    return Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold));
+  }
+
+  /* ---------------- LINE CHART ---------------- */
+  Widget _lineChart(AnalyticsData data) {
+    return LineChart(
+      LineChartData(
+        minY: 0,
+        maxY: 100,
+        gridData: const FlGridData(show: true, horizontalInterval: 25),
+        borderData: FlBorderData(show: true),
+        titlesData: const FlTitlesData(
+          topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 25, reservedSize: 36)),
+          bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 30)),
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            isCurved: true,
+            barWidth: 3,
+            color: const Color(0xFF6366F1),
+            spots: List.generate(
+              data.performanceOverTime.length,
+                  (i) => FlSpot(i.toDouble(), data.performanceOverTime[i]),
+            ),
+            dotData: const FlDotData(show: true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /* ---------------- BAR CHART ---------------- */
+  Widget _barChart(AnalyticsData data) {
+    final topics = data.topicPerformance.keys.toList();
+    return BarChart(
+      BarChartData(
+        minY: 0,
+        maxY: 100,
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              getTitlesWidget: (value, meta) => Text(topics[value.toInt()], style: const TextStyle(fontSize: 10)),
+            ),
+          ),
+        ),
+        barGroups: List.generate(topics.length, (i) {
+          return BarChartGroupData(
+            x: i,
+            barRods: [
+              BarChartRodData(
+                toY: data.topicPerformance[topics[i]]!,
+                width: 20,
+                color: const Color(0xFF6366F1),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  /* ---------------- PIE CHART ---------------- */
+  Widget _pieChart(AnalyticsData data) {
+    return PieChart(
+      PieChartData(
+        centerSpaceRadius: 0,
+        sectionsSpace: 2,
+        sections: data.difficultyDistribution.entries.map((e) {
+          final color = e.key == 'Easy' ? Colors.orange : e.key == 'Medium' ? Colors.green : Colors.red;
+          return PieChartSectionData(
+            value: e.value,
+            title: '${e.key}\n${e.value.toInt()}%',
+            color: color,
+            radius: 80,
+            titleStyle: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /* ---------------- TOPICS ---------------- */
+  Widget _topicCard(String title, List<String> topics, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.2)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            ...topics.map((t) => Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+              child: Text(t, style: const TextStyle(fontSize: 12)),
+            )),
           ],
-        );
-      }).toList(),
-    ),
-  );
-}
-
-Widget _difficultyPie(List attempts) {
-  if (attempts.isEmpty) return const Center(child: Text("No data"));
-  final counts = {"Easy": 0, "Medium": 0, "Hard": 0};
-
-  for (var a in attempts) {
-    String diff = a['nextDifficulty'] ?? "Medium";
-    counts[diff] = (counts[diff] ?? 0) + 1;
+        ),
+      ),
+    );
   }
 
-  return PieChart(
-    PieChartData(
-      sections: counts.entries.where((e) => e.value > 0).map((e) {
-        final color = e.key == "Easy" ? Colors.green : (e.key == "Medium" ? Colors.orange : Colors.red);
-        return PieChartSectionData(
-          value: e.value.toDouble(),
-          title: "${e.key}\n${e.value}",
-          color: color,
-          radius: 50,
-          titleStyle: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+  /* ---------------- RECENT ACTIVITY ---------------- */
+
+  Widget _recentActivity(AnalyticsData data) {
+    return Column(
+      children: data.recentActivities.map((a) {
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.withOpacity(0.15)),
+          ),
+          child: ListTile(
+            title: Text(a.topic),
+            subtitle: Row(
+              children: [
+                difficultyChip(a.difficulty),
+                const SizedBox(width: 8),
+                Text(a.date),
+              ],
+            ),
+            trailing: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('${a.score}/${a.total}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('${(a.score / a.total * 100).round()}%'),
+              ],
+            ),
+          ),
         );
       }).toList(),
-    ),
-  );
-}
+    );
+  }
 
-Widget _recentActivity(List attempts) {
-  if (attempts.isEmpty) return const Padding(
-    padding: EdgeInsets.symmetric(vertical: 20),
-    child: Text("No recent activity found."),
-  );
-  
-  return ListView.builder(
-    shrinkWrap: true,
-    physics: const NeverScrollableScrollPhysics(),
-    itemCount: attempts.length > 5 ? 5 : attempts.length,
-    itemBuilder: (context, index) {
-      final a = attempts[attempts.length - 1 - index];
-      return Card(
-        margin: const EdgeInsets.only(bottom: 8),
-        child: ListTile(
-          leading: const Icon(Icons.quiz, color: Colors.indigo),
-          title: Text(a['topic'] ?? "General Quiz"),
-          subtitle: Text("Level: ${a['nextDifficulty'] ?? 'N/A'}"),
-          trailing: Text("${a['score']}/${a['total']}", 
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        ),
-      );
-    },
-  );
+  Widget difficultyChip(String level) {
+    Color color = level == 'Easy'
+        ? Colors.green
+        : level == 'Medium'
+        ? Colors.orange
+        : Colors.red;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        level,
+        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
 }

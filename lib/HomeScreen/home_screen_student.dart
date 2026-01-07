@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:se_lab_project/notification-module/student_notification_screen.dart';
 import 'package:se_lab_project/learning_materials/student_learning_materials_page.dart';
 import 'package:se_lab_project/profile/profile.dart';
 import 'package:se_lab_project/learning_materials/models.dart';
@@ -9,6 +11,8 @@ import 'package:se_lab_project/analytics-dashboard/screens/analytics_screen.dart
 import 'package:se_lab_project/ai-quiz/ai_explanation_screen.dart';
 import 'package:se_lab_project/ai-quiz/ai_recommendation_service.dart';
 import 'package:se_lab_project/ai-quiz/start_quiz_screen.dart';
+import '../notification-module/notification_service.dart';
+import 'package:se_lab_project/main.dart';
 
 class HomeScreenStudent extends StatefulWidget {
   final AppUser user;
@@ -28,9 +32,64 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final AIRecommendationService _aiService = AIRecommendationService();
+  final NotificationService _notificationService = NotificationService();
 
   bool _loadingAI = false;
+  late String _fcmToken;
 
+  // User stats
+  int _userLevel = 1;
+  int _userPoints = 0;
+  int _userBadges = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _setupFCM();
+    _loadUserStats();
+  }
+
+  Future<void> _setupFCM() async {
+    // Check if NotificationService actually has this method
+    // If not, you might need to initialize notifications differently
+    // await _notificationService.initNotifications(widget.user.uid); // Remove or fix this line
+
+    // Get FCM token and store in Firestore
+    String? token = await FirebaseMessaging.instance.getToken();
+    if (token != null) {
+      _fcmToken = token;
+      await _firestore
+          .collection('students')
+          .doc(widget.user.uid)
+          .update({'fcm_token': token});
+      debugPrint("FCM token saved for student: $token");
+    }
+
+    // Handle foreground messages
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      if (message.notification != null) {
+        NotificationHelper.showLocalNotification(message);
+      }
+    });
+  }
+
+  Future<void> _loadUserStats() async {
+    try {
+      final doc = await _firestore.collection('users').doc(widget.user.email).get();
+      if (doc.exists) {
+        final data = doc.data()!;
+        setState(() {
+          _userLevel = data['level'] ?? 1;
+          _userPoints = data['totalPoints'] ?? 0;
+          _userBadges = (data['badgesEarned'] as int?) ?? 0;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading user stats: $e');
+    }
+  }
+
+  // Getters
   String get username => widget.user.fullName;
   String get userEmail => widget.user.email;
   String get userId => widget.user.email.split('@').first;
@@ -41,7 +100,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
       _currentIndex = index;
     });
 
-    // Handle navigation based on index
     if (index == 1) { // Quiz
       Navigator.push(
         context,
@@ -54,7 +112,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     } else if (index == 3) { // Profile
       _navigateToProfile();
     }
-    // Index 0 (Home) doesn't need navigation - stays on current screen
   }
 
   void _navigateToProfile() {
@@ -63,8 +120,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
       MaterialPageRoute(
         builder: (context) => ProfileScreen(
           user: widget.user,
-          userLevel: 12,
-          userPoints: 2450,
         ),
       ),
     );
@@ -79,6 +134,18 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
+  void _navigateToLearningMaterials() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LearningMaterialsPage(
+          user: widget.user,
+          onBack: () => Navigator.pop(context),
+        ),
+      ),
+    );
+  }
+
   /// 🔹 AI Recommendation → Explanation First
   Future<void> _startAIFlow() async {
     setState(() => _loadingAI = true);
@@ -88,9 +155,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
 
       if (recommendation == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No AI recommendation available'),
-          ),
+          const SnackBar(content: Text('No AI recommendation available')),
         );
         return;
       }
@@ -113,12 +178,14 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     }
   }
 
-  // Stream to get all learning materials (for students)
-  Stream<List<LearningMaterial>> get _allMaterialsStream {
+  // ================= MATERIALS & PERFORMANCE STREAMS =================
+
+  // Stream to get popular materials
+  Stream<List<LearningMaterial>> get _popularMaterialsStream {
     return _firestore
         .collection('learning_materials')
-        .orderBy('uploadDate', descending: true)
-        .limit(10) // Limit to 10 most recent materials
+        .orderBy('downloads', descending: true)
+        .limit(5)
         .snapshots()
         .map((snapshot) => snapshot.docs
         .map((doc) => LearningMaterial.fromMap(doc.data(), doc.id))
@@ -133,33 +200,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         .map((snapshot) => snapshot.docs.length);
   }
 
-  // Get popular materials (most downloads)
-  Stream<List<LearningMaterial>> get _popularMaterialsStream {
-    return _firestore
-        .collection('learning_materials')
-        .orderBy('downloads', descending: true)
-        .limit(5) // Top 5 most downloaded
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-        .map((doc) => LearningMaterial.fromMap(doc.data(), doc.id))
-        .toList());
-  }
-
-  void _navigateToLearningMaterials() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => LearningMaterialsPage(
-          user: widget.user,
-          onBack: () => Navigator.pop(context),
-        ),
-      ),
-    );
-  }
-
-  // ================= DYNAMIC PERFORMANCE DATA =================
-
-  /// Stream to get user's quiz results for performance overview
+  // Stream to get user's quiz results
   Stream<List<Map<String, dynamic>>> get _quizResultsStream {
     final user = _auth.currentUser;
     if (user == null) return Stream.value([]);
@@ -168,7 +209,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         .collection('quiz_results')
         .where('userId', isEqualTo: user.email)
         .orderBy('createdAt', descending: true)
-        .limit(20) // Get more attempts for subject-wise analysis
+        .limit(20)
         .snapshots()
         .map((snapshot) => snapshot.docs.map((doc) {
       final data = doc.data();
@@ -179,49 +220,44 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         'score': data['score'] ?? 0,
         'total': data['total'] ?? 10,
         'percentage': data['percentage'] ?? 0,
-        'createdAt': (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+        'createdAt':
+        (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       };
     }).toList());
   }
 
-  /// Calculate overall average score from quiz results
+  // Overall average score
   Stream<double> get _overallAverageScoreStream {
     return _quizResultsStream.map((results) {
       if (results.isEmpty) return 0.0;
-      final totalPercentage = results.fold(0.0, (sum, result) => sum + (result['percentage'] ?? 0).toDouble());
+      final totalPercentage =
+      results.fold(0.0, (sum, result) => sum + (result['percentage'] ?? 0));
       return totalPercentage / results.length;
     });
   }
 
-  /// Get total quizzes taken
+  // Total quizzes taken
   Stream<int> get _quizzesTakenStream {
     return _quizResultsStream.map((results) => results.length);
   }
 
-  /// Get subject-wise percentages
+  // Subject-wise performance
   Stream<List<Map<String, dynamic>>> get _subjectWisePerformanceStream {
     return _quizResultsStream.map((results) {
       if (results.isEmpty) return [];
 
-      final subjectData = <String, List<double>>{};
+      final Map<String, List<double>> subjectData = {};
 
-      // Group percentages by subject
-      for (final result in results) {
+      for (var result in results) {
         final subject = result['subject'] ?? 'Unknown';
         final percentage = (result['percentage'] ?? 0).toDouble();
-
-        if (!subjectData.containsKey(subject)) {
-          subjectData[subject] = [];
-        }
-        subjectData[subject]!.add(percentage);
+        subjectData.putIfAbsent(subject, () => []).add(percentage);
       }
 
-      // Calculate average for each subject
-      final subjectList = <Map<String, dynamic>>[];
+      final List<Map<String, dynamic>> subjectList = [];
       subjectData.forEach((subject, percentages) {
         final average = percentages.reduce((a, b) => a + b) / percentages.length;
         final quizCount = percentages.length;
-
         subjectList.add({
           'subject': subject,
           'average': average,
@@ -229,20 +265,17 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         });
       });
 
-      // Sort by average score (descending)
-      subjectList.sort((a, b) => (b['average'] as double).compareTo(a['average'] as double));
+      subjectList.sort((a, b) => (b['average'] as double)
+          .compareTo(a['average'] as double));
 
       return subjectList;
     });
   }
 
-  /// Get best subject based on average score
+  // Best subject
   Stream<Map<String, dynamic>> get _bestSubjectStream {
     return _subjectWisePerformanceStream.map((subjectList) {
-      if (subjectList.isEmpty) {
-        return {'subject': 'None', 'score': 0};
-      }
-
+      if (subjectList.isEmpty) return {'subject': 'None', 'score': 0};
       final bestSubject = subjectList.first;
       return {
         'subject': bestSubject['subject'] ?? 'Unknown',
@@ -252,12 +285,13 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
   }
 
   // ================= HEADER =================
-  Widget buildHeaderSection() {
+  Widget _buildHeaderSection() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          // LEFT SIDE (existing)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -265,7 +299,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                 'Welcome back,',
                 style: TextStyle(fontSize: 18, color: Colors.white70),
               ),
-              const SizedBox(height: 4),
               Text(
                 username,
                 style: const TextStyle(
@@ -274,20 +307,36 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                   color: Colors.white,
                 ),
               ),
-              const SizedBox(height: 4),
               Text(
                 widget.user.department ?? 'Student',
                 style: const TextStyle(fontSize: 14, color: Colors.white70),
               ),
             ],
           ),
-          ClipOval(
-            child: Image.asset(
-              'assets/images/brainybytes.png',
-              width: 48,
-              height: 48,
-              fit: BoxFit.cover,
-            ),
+
+          // RIGHT SIDE (NEW)
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.notifications, color: Colors.white),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StudentNotificationScreen(studentId: widget.user.uid),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 8),
+              ClipOval(
+                child: Image.asset(
+                  'assets/images/brainybytes.png',
+                  width: 40,
+                  height: 40,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -295,7 +344,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
   }
 
   // ================= STAT CARDS =================
-  Widget buildStatCard({
+  Widget _buildStatCard({
     required IconData icon,
     required String label,
     required String value,
@@ -330,8 +379,8 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  // ================= QUICK ACTIONS SECTION =================
-  Widget buildQuickActionsSection() {
+  // ================= QUICK ACTIONS =================
+  Widget _buildQuickActionsSection() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -347,7 +396,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
           const SizedBox(height: 12),
           Row(
             children: [
-              // Start Quiz
               Expanded(
                 child: _ActionCard(
                   title: 'Start Quiz',
@@ -365,7 +413,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                 ),
               ),
               const SizedBox(width: 12),
-              // AI Recommendations
               Expanded(
                 child: _ActionCard(
                   title: 'AI Recommendations',
@@ -380,7 +427,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
           const SizedBox(height: 12),
           Row(
             children: [
-              // Analytics
               Expanded(
                 child: _ActionCard(
                   title: 'Analytics',
@@ -391,7 +437,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                 ),
               ),
               const SizedBox(width: 12),
-              // Learning Materials
               Expanded(
                 child: _ActionCard(
                   title: 'Materials',
@@ -409,8 +454,8 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
   }
 
   // ================= PERFORMANCE OVERVIEW (DYNAMIC) =================
-  Widget buildPerformanceOverview() {
-    return buildWhiteCard(
+  Widget _buildPerformanceOverview() {
+    return _buildWhiteCard(
       title: 'Performance Overview',
       child: Column(
         children: [
@@ -421,6 +466,8 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return Row(
                   children: [
+                    Expanded(child: _buildLoadingStat()),
+                    const SizedBox(width: 12),
                     Expanded(child: _buildLoadingStat()),
                     const SizedBox(width: 12),
                     Expanded(child: _buildLoadingStat()),
@@ -435,12 +482,15 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                     stream: _overallAverageScoreStream,
                     builder: (context, avgSnapshot) {
                       final avgScore = avgSnapshot.data ?? 0.0;
-                      return buildPerformanceStat(
+                      return _buildPerformanceStat(
                         title: 'Overall Average',
                         value: '${avgScore.round()}%',
                         bg: const Color(0xFFE9FFF1),
-                        color: avgScore >= 70 ? Colors.green :
-                        avgScore >= 50 ? Colors.orange : Colors.red,
+                        color: avgScore >= 70
+                            ? Colors.green
+                            : avgScore >= 50
+                            ? Colors.orange
+                            : Colors.red,
                       );
                     },
                   ),
@@ -450,12 +500,15 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                     stream: _quizzesTakenStream,
                     builder: (context, countSnapshot) {
                       final quizzesTaken = countSnapshot.data ?? 0;
-                      return buildPerformanceStat(
+                      return _buildPerformanceStat(
                         title: 'Quizzes Taken',
                         value: '$quizzesTaken',
                         bg: const Color(0xFFEAF3FF),
-                        color: quizzesTaken >= 5 ? Colors.blue :
-                        quizzesTaken >= 2 ? Colors.blue.shade600 : Colors.blue.shade400,
+                        color: quizzesTaken >= 5
+                            ? Colors.blue
+                            : quizzesTaken >= 2
+                            ? Colors.blue.shade600
+                            : Colors.blue.shade400,
                       );
                     },
                   ),
@@ -464,9 +517,9 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                   StreamBuilder<Map<String, dynamic>>(
                     stream: _bestSubjectStream,
                     builder: (context, bestSnapshot) {
-                      final bestSubject = bestSnapshot.data ?? {'subject': 'None', 'score': 0};
-                      final bestScore = bestSubject['score'] ?? 0;
-                      return buildPerformanceStat(
+                      final bestSubject =
+                          bestSnapshot.data ?? {'subject': 'None', 'score': 0};
+                      return _buildPerformanceStat(
                         title: 'Best Subject',
                         value: bestSubject['subject']?.toString() ?? 'None',
                         bg: const Color(0xFFFFF2E0),
@@ -539,11 +592,11 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  ...subjectList.map((subjectData) => buildSubjectRow(
+                  ...subjectList.map((subjectData) => _buildSubjectRow(
                     subject: subjectData['subject']?.toString() ?? 'Unknown',
                     percentage: (subjectData['average'] as double?) ?? 0.0,
                     quizCount: (subjectData['quizCount'] as int?) ?? 0,
-                  )).toList(),
+                  )),
                 ],
               );
             },
@@ -553,6 +606,33 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
+  // ================= PERFORMANCE STAT CARD =================
+  Widget _buildPerformanceStat({
+    required String title,
+    required String value,
+    required Color bg,
+    required Color color,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration:
+        BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(color: Colors.black54)),
+            const SizedBox(height: 8),
+            Text(value,
+                style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ================= LOADING PLACEHOLDERS =================
   Widget _buildLoadingStat() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -627,34 +707,8 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  Widget buildPerformanceStat({
-    required String title,
-    required String value,
-    required Color bg,
-    required Color color,
-  }) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration:
-        BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(color: Colors.black54)),
-            const SizedBox(height: 8),
-            Text(value,
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: color)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget buildSubjectRow({
+  // ================= SUBJECT ROW =================
+  Widget _buildSubjectRow({
     required String subject,
     required double percentage,
     required int quizCount,
@@ -712,8 +766,11 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
-                  color: percentage >= 80 ? Colors.green :
-                  percentage >= 60 ? Colors.orange : Colors.red,
+                  color: percentage >= 80
+                      ? Colors.green
+                      : percentage >= 60
+                      ? Colors.orange
+                      : Colors.red,
                 ),
               ),
               const SizedBox(height: 6),
@@ -725,8 +782,11 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                   backgroundColor: Colors.grey.shade300,
                   borderRadius: BorderRadius.circular(4),
                   valueColor: AlwaysStoppedAnimation(
-                    percentage >= 80 ? Colors.green :
-                    percentage >= 60 ? Colors.orange : Colors.red,
+                    percentage >= 80
+                        ? Colors.green
+                        : percentage >= 60
+                        ? Colors.orange
+                        : Colors.red,
                   ),
                 ),
               ),
@@ -752,22 +812,9 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     return colors[subject] ?? Colors.grey;
   }
 
-  String _formatDate(DateTime? date) {
-    if (date == null) return 'Recent';
-
-    final now = DateTime.now();
-    final difference = now.difference(date);
-
-    if (difference.inDays == 0) return 'Today';
-    if (difference.inDays == 1) return 'Yesterday';
-    if (difference.inDays < 7) return '${difference.inDays} days ago';
-
-    return '${date.day}/${date.month}/${date.year}';
-  }
-
   // ================= LEARNING MATERIALS =================
-  Widget buildLearningMaterials() {
-    return buildWhiteCard(
+  Widget _buildLearningMaterials() {
+    return _buildWhiteCard(
       title: 'Learning Materials',
       trailing: 'View All',
       onTrailingTap: _navigateToLearningMaterials,
@@ -801,13 +848,13 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
           return Column(
             children: [
               if (topMaterials.length >= 1)
-                buildMaterialTile(
+                _buildMaterialTile(
                   material: topMaterials[0],
                   onTap: _navigateToLearningMaterials,
                 ),
               if (topMaterials.length >= 2) const SizedBox(height: 12),
               if (topMaterials.length >= 2)
-                buildMaterialTile(
+                _buildMaterialTile(
                   material: topMaterials[1],
                   onTap: _navigateToLearningMaterials,
                 ),
@@ -818,7 +865,8 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  Widget buildMaterialTile({
+  // ================= INDIVIDUAL MATERIAL TILE =================
+  Widget _buildMaterialTile({
     required LearningMaterial material,
     required VoidCallback onTap,
   }) {
@@ -867,16 +915,14 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           material.category,
-                          style: TextStyle(
-                              fontSize: 10, color: Colors.grey[700]),
+                          style: TextStyle(fontSize: 10, color: Colors.grey[700]),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -893,14 +939,12 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                       Icon(Icons.download, size: 12, color: Colors.grey[600]),
                       const SizedBox(width: 4),
                       Text('${material.downloads} downloads',
-                          style: TextStyle(
-                              fontSize: 11, color: Colors.grey[600])),
+                          style: TextStyle(fontSize: 11, color: Colors.grey[600])),
                       const SizedBox(width: 12),
                       Icon(Icons.person, size: 12, color: Colors.grey[600]),
                       const SizedBox(width: 4),
                       Text(material.uploadedBy,
-                          style: TextStyle(
-                              fontSize: 11, color: Colors.grey[600])),
+                          style: TextStyle(fontSize: 11, color: Colors.grey[600])),
                     ],
                   ),
                 ],
@@ -912,6 +956,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
+  // ================= FILE TYPE ICON HELPER =================
   IconData _getFileTypeIcon(String type) {
     switch (type.toUpperCase()) {
       case 'PDF':
@@ -929,8 +974,41 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     }
   }
 
+  // ================= MATERIALS COUNT BADGE =================
+  Widget _buildMaterialsCountBadge() {
+    return StreamBuilder<int>(
+      stream: _materialsCountStream,
+      builder: (context, snapshot) {
+        final count = snapshot.data ?? 0;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.menu_book, size: 14, color: Colors.purple),
+              const SizedBox(width: 4),
+              Text(
+                '$count materials',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.purple,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   // ================= WHITE CARD WRAPPER =================
-  Widget buildWhiteCard({
+  Widget _buildWhiteCard({
     required String title,
     required Widget child,
     String? trailing,
@@ -974,43 +1052,16 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  // ================= MATERIALS COUNT BADGE =================
-  Widget buildMaterialsCountBadge() {
-    return StreamBuilder<int>(
-      stream: _materialsCountStream,
-      builder: (context, snapshot) {
-        final count = snapshot.data ?? 0;
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white24),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.menu_book, size: 14, color: Colors.purple),
-              const SizedBox(width: 4),
-              Text(
-                '$count materials',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.purple,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+  // ================= REFRESH DATA =================
+  Future<void> _refreshData() async {
+    await _loadUserStats();
   }
 
   // ================= MAIN BUILD =================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Bottom Navigation Bar
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: _onBottomNavTapped,
@@ -1019,11 +1070,12 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(icon: Icon(Icons.quiz), label: 'Quiz'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.bar_chart), label: 'Analytics'),
+          BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Analytics'),
           BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
+
+      // Main body
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -1033,59 +1085,68 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
           ),
         ),
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                buildHeaderSection(),
+          child: RefreshIndicator(
+            onRefresh: _refreshData,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header with user info
+                  _buildHeaderSection(),
 
-                // Materials count badge
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: buildMaterialsCountBadge(),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Stats Cards
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      buildStatCard(
-                        icon: Icons.bolt,
-                        label: 'Level',
-                        value: '12',
-                        color: Colors.yellowAccent,
-                      ),
-                      buildStatCard(
-                        icon: Icons.emoji_events,
-                        label: 'Points',
-                        value: '2450',
-                        color: Colors.orangeAccent,
-                      ),
-                      buildStatCard(
-                        icon: Icons.workspace_premium,
-                        label: 'Badges',
-                        value: '4',
-                        color: Colors.cyanAccent,
-                      ),
-                    ],
+                  // Materials count badge
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _buildMaterialsCountBadge(),
                   ),
-                ),
 
-                const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
-                // Quick Actions Section
-                buildQuickActionsSection(),
+                  // Stats Cards (Level, Points, Badges) - Now dynamic
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        _buildStatCard(
+                          icon: Icons.bolt,
+                          label: 'Level',
+                          value: '$_userLevel',
+                          color: Colors.yellowAccent,
+                        ),
+                        _buildStatCard(
+                          icon: Icons.emoji_events,
+                          label: 'Points',
+                          value: '$_userPoints',
+                          color: Colors.orangeAccent,
+                        ),
+                        _buildStatCard(
+                          icon: Icons.workspace_premium,
+                          label: 'Badges',
+                          value: '$_userBadges',
+                          color: Colors.cyanAccent,
+                        ),
+                      ],
+                    ),
+                  ),
 
-                const SizedBox(height: 24),
+                  const SizedBox(height: 24),
 
-                // Performance and Learning Materials
-                buildPerformanceOverview(),
-                buildLearningMaterials(),
-              ],
+                  // Quick Actions Section
+                  _buildQuickActionsSection(),
+
+                  const SizedBox(height: 24),
+
+                  // Performance Overview (dynamic)
+                  _buildPerformanceOverview(),
+
+                  // Learning Materials Section
+                  _buildLearningMaterials(),
+
+                  const SizedBox(height: 32),
+                ],
+              ),
             ),
           ),
         ),
@@ -1094,8 +1155,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
   }
 }
 
-/* ===================== COMPONENTS ===================== */
-
+/// ================= ACTION CARD COMPONENT =================
 class _ActionCard extends StatelessWidget {
   final String title;
   final String subtitle;

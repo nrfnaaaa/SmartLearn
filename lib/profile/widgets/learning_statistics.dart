@@ -1,3 +1,4 @@
+// profile/widgets/learning_statistics.dart
 import 'package:flutter/material.dart';
 
 class LearningStatistics extends StatelessWidget {
@@ -14,41 +15,19 @@ class LearningStatistics extends StatelessWidget {
     required this.topicsMastered,
   });
 
-  String formatDuration(Duration duration) {
+  String _formatDuration(Duration duration) {
     final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    return '${hours}h ${minutes}m';
+    final minutes = duration.inMinutes % 60;
+
+    if (hours > 0) {
+      return '${hours}h ${minutes}m';
+    } else {
+      return '${minutes}m';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final stats = [
-      {
-        'label': 'Total Study Time',
-        'value': formatDuration(studyTime),
-        'icon': Icons.schedule,
-        'color': Colors.blue,
-      },
-      {
-        'label': 'Average Score',
-        'value': '$averageScore%',
-        'icon': Icons.bar_chart,
-        'color': Colors.purple,
-      },
-      {
-        'label': 'Best Streak',
-        'value': '$bestStreak days',
-        'icon': Icons.local_fire_department,
-        'color': Colors.green,
-      },
-      {
-        'label': 'Topics Mastered',
-        'value': '$topicsMastered',
-        'icon': Icons.school,
-        'color': Colors.orange,
-      },
-    ];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -57,53 +36,96 @@ class LearningStatistics extends StatelessWidget {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
+
+        // Stats Grid with smaller cards
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: 2,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 2.8,
-          children: stats.map((stat) {
-            return Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: stat['color'] as Color,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(stat['icon'] as IconData, color: Colors.white),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          stat['label'] as String,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.white70,
-                          ),
-                        ),
-                        Text(
-                          stat['value'] as String,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.3, // Made this smaller (was 1.5)
+          children: [
+            StatCard(
+              icon: Icons.timer_outlined,
+              title: 'Study Time',
+              value: _formatDuration(studyTime),
+              color: Colors.blue,
+            ),
+            StatCard(
+              icon: Icons.percent_outlined,
+              title: 'Average Score',
+              value: '$averageScore%',
+              color: averageScore >= 70 ? Colors.green :
+              averageScore >= 50 ? Colors.orange : Colors.red,
+            ),
+            StatCard(
+              icon: Icons.local_fire_department_outlined,
+              title: 'Best Streak',
+              value: '$bestStreak days',
+              color: Colors.orange,
+            ),
+            StatCard(
+              icon: Icons.school_outlined,
+              title: 'Topics Mastered',
+              value: '$topicsMastered',
+              color: Colors.purple,
+            ),
+          ],
         ),
       ],
+    );
+  }
+}
+
+class StatCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+  final Color color;
+
+  const StatCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12), // Reduced padding
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.2), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: color, size: 24), // Reduced icon size
+          const SizedBox(height: 8), // Reduced spacing
+          Text(
+            title,
+            style: TextStyle(
+              color: Colors.grey[700],
+              fontSize: 12, // Reduced font size
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 4), // Reduced spacing
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 18, // Reduced font size
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

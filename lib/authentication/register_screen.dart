@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'auth_service.dart';
-import 'login_screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import '../authentication/auth_service.dart';
 import '../learning_materials/models.dart';
 import '../authentication/lecturer_main.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({Key? key}) : super(key: key);
@@ -17,17 +19,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
+  String _selectedRole = 'Student';
   bool _isLoading = false;
   String _error = '';
-  String _selectedRole = 'Student';
+  String? _userId; // For saving FCM token
 
   String get _fullEmail =>
-      _selectedRole == 'Student'
+      _selectedRole.toLowerCase() == 'student'
           ? '${_usernameController.text.trim()}@siswa.unimas.my'
           : '${_usernameController.text.trim()}@unimas.my';
 
+  // ================= REGISTER =================
   Future<void> _register() async {
-    // Validate inputs
     if (_fullNameController.text.trim().isEmpty) {
       setState(() => _error = 'Please enter your full name');
       return;
@@ -47,20 +50,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      print('🚀 Starting registration process...');
-      print('📧 Email: $_fullEmail');
-      print('👤 Role: $_selectedRole');
-
+      // Call AuthService.register
       final appUser = await _authService.register(
         email: _fullEmail,
         password: _passwordController.text.trim(),
         fullName: _fullNameController.text.trim(),
-        role: _selectedRole,
+        role: _selectedRole.toLowerCase(),
       );
 
-      print('🎉 Registration successful!');
-      print('✅ User ID: ${appUser.uid}');
-      print('✅ User Role: ${appUser.role}');
+      _userId = appUser.uid;
+
+      // Save FCM token if student
+      if (appUser.isStudent) {
+        await _saveFcmToken(appUser.uid);
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -71,7 +74,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
 
       // Navigate based on role
-      if (appUser.role.toLowerCase() == 'lecturer') {
+      if (appUser.isLecturer) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => LecturerMain(initialUser: appUser)),
@@ -85,41 +88,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
       }
     } catch (e) {
-      print('❌ Registration error caught: $e');
-      print('📊 Full error details: ${e.toString()}');
-
-      String errorMessage = 'Registration failed. Please try again.';
-
-      // Firebase Auth errors
-      if (e.toString().contains('email-already-in-use')) {
-        errorMessage = 'This email is already registered. Please login instead.';
-      } else if (e.toString().contains('weak-password')) {
-        errorMessage = 'Password is too weak. Please use a stronger password.';
-      } else if (e.toString().contains('network-request-failed')) {
-        errorMessage = 'Network error. Please check your internet connection.';
-      } else if (e.toString().contains('invalid-email')) {
-        errorMessage = 'Invalid email format. Please check your email.';
-      } else if (e.toString().contains('operation-not-allowed')) {
-        errorMessage = 'Email/password accounts are not enabled. Contact support.';
-      }
-      // Firestore errors
-      else if (e.toString().contains('PERMISSION_DENIED')) {
-        errorMessage = 'Firestore permission denied. Please check security rules.';
-      } else if (e.toString().contains('not-found')) {
-        errorMessage = 'User document not found. Please try again.';
-      }
-
-      setState(() => _error = errorMessage);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('❌ $errorMessage'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 4),
-        ),
-      );
+      setState(() {
+        _error = 'Registration failed: ${e.toString()}';
+      });
     } finally {
       setState(() => _isLoading = false);
+    }
+  }
+
+  // ================= SAVE FCM TOKEN =================
+  Future<void> _saveFcmToken(String userId) async {
+    try {
+      final fcmToken = await FirebaseMessaging.instance.getToken();
+      if (fcmToken != null) {
+        await FirebaseFirestore.instance.collection('users').doc(userId).update({
+          'fcmToken': fcmToken,
+        });
+        print('FCM token saved: $fcmToken');
+      }
+    } catch (e) {
+      print('Error saving FCM token: $e');
     }
   }
 
@@ -134,7 +122,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              // Logo and feature boxes
+              // Logo
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
                 child: Column(
@@ -144,21 +132,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const Text(
                       "SmartLearn",
                       style: TextStyle(
-                          fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF4B3BFF)),
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4B3BFF),
+                      ),
                     ),
                     const SizedBox(height: 4),
-                    const Text("Create Your Account", style: TextStyle(fontSize: 16, color: Colors.black54)),
+                    const Text("Create Your Account",
+                        style: TextStyle(fontSize: 16, color: Colors.black54)),
                     const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(child: _featureBox("Adaptive AI", 'assets/images/brain.png')),
-                        const SizedBox(width: 12),
-                        Expanded(child: _featureBox("Smart Quizzes", 'assets/images/quiz.png')),
-                        const SizedBox(width: 12),
-                        Expanded(child: _featureBox("Track Progress", 'assets/images/book.png')),
-                      ],
-                    ),
                   ],
                 ),
               ),
@@ -263,7 +245,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     const SizedBox(height: 20),
 
-                    // Sign Up Button with gradient
+                    // Sign Up Button
                     SizedBox(
                       width: double.infinity,
                       child: GestureDetector(
@@ -312,11 +294,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Already have an account
                     Center(
                       child: TextButton(
-                        onPressed: _isLoading ? null : () {
+                        onPressed: _isLoading
+                            ? null
+                            : () {
                           Navigator.pushReplacement(
                             context,
                             MaterialPageRoute(
-                                builder: (_) => LoginScreen(onLoginSuccess: (email, password) {})),
+                                builder: (_) => LoginScreen(
+                                    onLoginSuccess: (email, password) {})),
                           );
                         },
                         child: const Text(
@@ -335,37 +320,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // ================= Feature box =================
-  Widget _featureBox(String title, String iconPath) {
-    return Container(
-      height: 120,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Image.asset(iconPath, height: 60, width: 60),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ================= Role button with icon =================
+  // ================= Role button =================
   Widget _roleButton(String role, Color color, String iconPath) {
     bool isSelected = _selectedRole == role;
     return Expanded(
@@ -382,8 +337,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           decoration: BoxDecoration(
             gradient: isSelected
                 ? role == 'Student'
-                ? const LinearGradient(colors: [Color(0xFF4B3BFF), Color(0xFF9C8AF1)])
-                : const LinearGradient(colors: [Color(0xFF9C8AF1), Color(0xFFFF6EC7)])
+                ? const LinearGradient(
+                colors: [Color(0xFF4B3BFF), Color(0xFF9C8AF1)])
+                : const LinearGradient(
+                colors: [Color(0xFF9C8AF1), Color(0xFFFF6EC7)])
                 : null,
             color: isSelected ? null : Colors.white,
             borderRadius: BorderRadius.circular(12),

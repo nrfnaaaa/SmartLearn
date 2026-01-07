@@ -1,1 +1,38 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"smartlearn-1810b","appId":"1:1017359422720:android:845fce68aebbe424f4cfe5","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"smartlearn-1810b","configurations":{"android":"1:1017359422720:android:845fce68aebbe424f4cfe5"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "smartlearn-1810b",
+          "appId": "1:1017359422720:android:845fce68aebbe424f4cfe5",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "smartlearn-1810b",
+          "configurations": {
+            "android": "1:1017359422720:android:845fce68aebbe424f4cfe5"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "predeploy": [
+        "npm install --prefix functions"
+      ]
+    }
+  ]
+}

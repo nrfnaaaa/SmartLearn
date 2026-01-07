@@ -275,13 +275,13 @@ class Student {
     required this.lecturerId,
   });
 
+  /// Convert Student object to Firestore map
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'name': name,
       'email': email,
       'department': department,
-      'joinDate': joinDate.toIso8601String(),
+      'joinDate': Timestamp.fromDate(joinDate), // Always store as Timestamp
       'status': status,
       'avgScore': avgScore,
       'quizzesCompleted': quizzesCompleted,
@@ -292,16 +292,28 @@ class Student {
     };
   }
 
-  factory Student.fromMap(Map<String, dynamic> data) {
+  /// Create Student object from Firestore map
+  factory Student.fromMap(Map<String, dynamic> data, {String? id}) {
+    final joinDateField = data['joinDate'];
+    DateTime joinDate;
+
+    if (joinDateField is Timestamp) {
+      joinDate = joinDateField.toDate();
+    } else if (joinDateField is String) {
+      joinDate = DateTime.tryParse(joinDateField) ?? DateTime.now();
+    } else {
+      joinDate = DateTime.now();
+    }
+
     return Student(
-      id: data['id'] ?? '',
+      id: id ?? data['id'] ?? '',
       name: data['name'] ?? '',
       email: data['email'] ?? '',
       department: data['department'] ?? '',
-      joinDate: DateTime.tryParse(data['joinDate'] ?? '') ?? DateTime.now(),
+      joinDate: joinDate,
       status: data['status'] ?? 'Active',
-      avgScore: data['avgScore'] ?? 0,
-      quizzesCompleted: data['quizzesCompleted'] ?? 0,
+      avgScore: (data['avgScore'] ?? 0).toInt(),
+      quizzesCompleted: (data['quizzesCompleted'] ?? 0).toInt(),
       weakTopics: data['weakTopics'] ?? '',
       lastActive: data['lastActive'] ?? '',
       profileImageUrl: data['profileImageUrl'],
@@ -309,21 +321,9 @@ class Student {
     );
   }
 
+  /// Directly create Student from Firestore DocumentSnapshot
   factory Student.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    return Student(
-      id: doc.id,
-      name: data['name'] ?? '',
-      email: data['email'] ?? '',
-      department: data['department'] ?? '',
-      joinDate: (data['joinDate'] as Timestamp).toDate(),
-      status: data['status'] ?? 'Active',
-      avgScore: data['avgScore']?.toInt() ?? 0,
-      quizzesCompleted: data['quizzesCompleted']?.toInt() ?? 0,
-      weakTopics: data['weakTopics'] ?? '',
-      lastActive: data['lastActive'] ?? '',
-      profileImageUrl: data['profileImageUrl'],
-      lecturerId: data['lecturerId'] ?? '',
-    );
+    return Student.fromMap(data, id: doc.id);
   }
 }

@@ -1,7 +1,19 @@
+// profile/widgets/achievements_section.dart
 import 'package:flutter/material.dart';
 
 class AchievementsSection extends StatelessWidget {
-  const AchievementsSection({super.key});
+  final int quizzesCompleted;
+  final int totalPoints;
+  final int userLevel;
+  final int badgesEarned;
+
+  const AchievementsSection({
+    super.key,
+    required this.quizzesCompleted,
+    required this.totalPoints,
+    required this.userLevel,
+    required this.badgesEarned,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -16,45 +28,45 @@ class AchievementsSection extends StatelessWidget {
 
         // First Row
         Row(
-          children: const [
+          children: [
             Expanded(
               child: AchievementBox(
-                icon: Icons.emoji_events,
+                icon: Icons.quiz_outlined,
                 title: 'Quizzes Completed',
-                value: '47',
+                value: '$quizzesCompleted',
                 color: Colors.blue,
               ),
             ),
-            SizedBox(width: 16),
+            const SizedBox(width: 12),
             Expanded(
               child: AchievementBox(
-                icon: Icons.star,
+                icon: Icons.star_outline,
                 title: 'Total Points',
-                value: '2450',
+                value: '$totalPoints',
                 color: Colors.purple,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12), // Reduced spacing
 
         // Second Row
         Row(
-          children: const [
+          children: [
             Expanded(
               child: AchievementBox(
-                icon: Icons.flash_on,
+                icon: Icons.flash_on_outlined,
                 title: 'Current Level',
-                value: '12',
+                value: '$userLevel',
                 color: Colors.green,
               ),
             ),
-            SizedBox(width: 16),
+            const SizedBox(width: 12),
             Expanded(
               child: AchievementBox(
-                icon: Icons.badge,
+                icon: Icons.badge_outlined,
                 title: 'Badges Earned',
-                value: '4',
+                value: '$badgesEarned',
                 color: Colors.orange,
               ),
             ),
@@ -82,23 +94,31 @@ class AchievementBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 100,
+      height: 90, // Reduced height
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: color.withOpacity(0.3),
+            blurRadius: 6, // Reduced blur
+            offset: const Offset(0, 3), // Reduced offset
+          ),
+        ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: Colors.white, size: 26),
+          Icon(icon, color: Colors.white, size: 24), // Reduced icon size
           const SizedBox(height: 6),
           Text(
             title,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 12,
+              fontSize: 11, // Reduced font size
+              fontWeight: FontWeight.w500,
             ),
           ),
           const SizedBox(height: 4),
@@ -106,7 +126,7 @@ class AchievementBox extends StatelessWidget {
             value,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 18,
+              fontSize: 16, // Reduced font size
               fontWeight: FontWeight.bold,
             ),
           ),

@@ -1,60 +1,25 @@
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../learning_materials/models.dart'; // Make sure AppUser is in this path
+import 'package:firebase_messaging/firebase_messaging.dart';
+import '../learning_materials/models.dart';
 
 class AuthService {
   final fb.FirebaseAuth _auth = fb.FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // ================= REGISTER =================
-  Future<AppUser> register({
-    required String email,
-    required String password,
-    required String fullName,
-    required String role,
-  }) async {
+  // ================= SAVE FCM TOKEN =================
+  Future<void> saveFcmToken(String uid) async {
     try {
-      print('🔐 AuthService: Starting registration for $email');
-      print('📝 Creating Firebase Auth user...');
-
-      // 1. Create Firebase Auth user
-      final userCredential = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-
-      final uid = userCredential.user!.uid;
-      print('✅ Firebase Auth created user with UID: $uid');
-
-      // 2. Create user document in Firestore
-      final userData = {
-        'uid': uid,
-        'fullName': fullName.trim(),
-        'email': email.trim(),
-        'role': role.trim(),
-        'profileComplete': false,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-
-      print('📝 Creating Firestore document at: users/$uid');
-      print('📄 Document data: $userData');
-
-      await _firestore.collection('users').doc(uid).set(userData);
-
-      print('✅ Firestore document created successfully!');
-
-      return AppUser(
-        uid: uid,
-        fullName: fullName,
-        email: email,
-        role: role,
-        profileComplete: false,
-      );
+      final fcmToken = await FirebaseMessaging.instance.getToken();
+      if (fcmToken != null) {
+        await _firestore.collection('users').doc(uid).update({
+          'fcmToken': fcmToken,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        print('✅ FCM token saved for user $uid: $fcmToken');
+      }
     } catch (e) {
-      print('❌ AuthService Registration error: ${e.toString()}');
-      print('📊 Error type: ${e.runtimeType}');
-      rethrow;
+      print('❌ Error saving FCM token: $e');
     }
   }
 
@@ -77,12 +42,86 @@ class AuthService {
       }
 
       final data = doc.data()!;
-      return AppUser.fromMap(data);
+      final appUser = AppUser.fromMap(data);
+
+      // Automatically save FCM token if student
+      if (appUser.isStudent) {
+        await saveFcmToken(uid);
+      }
+
+      return appUser;
     } catch (e) {
-      print('Login error: $e');
+      print('❌ Login error: $e');
       rethrow;
     }
   }
+
+  // Add this inside your AuthService class
+  Future<AppUser> register({
+    required String email,
+    required String password,
+    required String fullName,
+    required String role,
+  }) async {
+    try {
+      print('🔐 AuthService: Starting registration for $email');
+
+      // 1. Create Firebase Auth user
+      final userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final uid = userCredential.user!.uid;
+      print('✅ Firebase Auth created user with UID: $uid');
+
+      // 2. Create Firestore user document
+      final userData = {
+        'uid': uid,
+        'fullName': fullName.trim(),
+        'email': email.trim(),
+        'role': role.trim(),
+        'profileComplete': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      await _firestore.collection('users').doc(uid).set(userData);
+      print('✅ Firestore user document created at users/$uid');
+
+      // 3. If Student, create corresponding student profile
+      if (role.toLowerCase() == 'student') {
+        final student = Student(
+          id: uid,
+          name: fullName.trim(),
+          email: email.trim(),
+          department: '',
+          joinDate: DateTime.now(),
+          status: 'Active',
+          avgScore: 0,
+          quizzesCompleted: 0,
+          weakTopics: '',
+          lastActive: 'Just now',
+          profileImageUrl: null,
+          lecturerId: '', // assign later
+        );
+        await _firestore.collection('students').doc(uid).set(student.toMap());
+        print('✅ Firestore student document created at students/$uid');
+      }
+
+      // 4. Return AppUser
+      return AppUser(
+        uid: uid,
+        fullName: fullName.trim(),
+        email: email.trim(),
+        role: role.trim(),
+        profileComplete: false,
+      );
+    } catch (e) {
+      print('❌ AuthService Registration error: $e');
+      rethrow;
+    }
+  }
+
 
   // ================= LOGOUT =================
   Future<void> signOut() async => await _auth.signOut();
@@ -143,7 +182,6 @@ class AuthService {
     if (user != null) {
       try {
         await user.verifyBeforeUpdateEmail(newEmail.trim());
-        // Update email in Firestore
         await _firestore.collection('users').doc(user.uid).update({
           'email': newEmail.trim(),
           'updatedAt': FieldValue.serverTimestamp(),
@@ -173,9 +211,8 @@ class AuthService {
     final user = _auth.currentUser;
     if (user != null) {
       try {
-        // Delete user document from Firestore first
         await _firestore.collection('users').doc(user.uid).delete();
-        // Then delete the auth account
+        await _firestore.collection('students').doc(user.uid).delete(); // Delete student profile if exists
         await user.delete();
       } catch (e) {
         print('Error deleting account: $e');

@@ -3,6 +3,7 @@ import 'package:se_lab_project/learning_materials/models.dart';
 import 'package:se_lab_project/learning_materials/monitor_students.dart';
 import 'package:se_lab_project/profile/lecturer_profile_screen.dart';
 import 'package:se_lab_project/ai-quiz/question_bank_screen.dart';
+import 'package:se_lab_project/notification-module/lecturer_notification_screen.dart';
 
 class LecturerDashboard extends StatelessWidget {
   final AppUser user;
@@ -48,11 +49,9 @@ class LecturerDashboard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Top Row with Welcome Message and Larger Logo
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Welcome Message
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -82,13 +81,11 @@ class LecturerDashboard extends StatelessWidget {
                             ),
                           ],
                         ),
-
-                        // Larger BrainyBytes Logo
                         GestureDetector(
                           onTap: () => _navigateToProfile(context),
                           child: Container(
-                            width: 60, // Increased from 40 to 60
-                            height: 60, // Increased from 40 to 60
+                            width: 60,
+                            height: 60,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: Colors.transparent,
@@ -107,7 +104,7 @@ class LecturerDashboard extends StatelessWidget {
                                       color: Colors.white.withAlpha(51),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(Icons.person, color: Colors.white, size: 28), // Increased icon size
+                                    child: const Icon(Icons.person, color: Colors.white, size: 28),
                                   );
                                 },
                               ),
@@ -116,10 +113,7 @@ class LecturerDashboard extends StatelessWidget {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 16),
-
-                    // Stats Cards
                     Row(
                       children: [
                         Expanded(
@@ -160,7 +154,6 @@ class LecturerDashboard extends StatelessWidget {
                 ),
               ),
 
-              // Main Content
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -228,10 +221,20 @@ class LecturerDashboard extends StatelessWidget {
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
-                              onTap: () {},
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => LecturerNotificationScreen(
+                                      lecturerId: user.uid,
+                                      lecturerName: user.fullName,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ],
-                        )
+                        ),
                       ],
                     ),
 
@@ -444,14 +447,13 @@ class LecturerDashboard extends StatelessWidget {
     );
   }
 
-  // ========== Navigation Methods ==========
-
+  // ================= Navigation Methods =================
   void _navigateToMonitorStudents(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => MonitorStudentsPage(
-          lecturerId: user.uid, // Pass the lecturer's user ID
+          lecturerId: user.uid,
         ),
       ),
     );
@@ -481,13 +483,8 @@ class LecturerDashboard extends StatelessWidget {
     );
   }
 
-  // ========== Reusable Widgets ==========
-
-  Widget _buildStatCard({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
+  // ================= Widgets =================
+  Widget _buildStatCard({required IconData icon, required String label, required String value}) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withAlpha(51),

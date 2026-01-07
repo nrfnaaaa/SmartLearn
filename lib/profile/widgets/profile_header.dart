@@ -1,3 +1,4 @@
+// profile/widgets/profile_header.dart
 import 'package:flutter/material.dart';
 
 class ProfileHeader extends StatelessWidget {
@@ -15,150 +16,148 @@ class ProfileHeader extends StatelessWidget {
     required this.userRole,
     required this.userLevel,
     required this.userPoints,
-    this.pointsToNextLevel = 50,
+    required this.pointsToNextLevel,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Get the first letter for the avatar
-    final avatarLetter = userName.isNotEmpty ? userName[0].toUpperCase() : 'U';
+    final progress = (userPoints % 100) / 100;
 
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
+        gradient: LinearGradient(
           colors: [
-            Color(0xFF3B82F6), // blue
-            Color(0xFF9333EA), // purple
+            Colors.blue.shade600,
+            Colors.purple.shade600,
           ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          /// Top row: avatar + info
           Row(
             children: [
               CircleAvatar(
-                radius: 28,
+                radius: 32,
                 backgroundColor: Colors.white,
                 child: Text(
-                  avatarLetter,
+                  userName.substring(0, 1).toUpperCase(),
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF3B82F6),
+                    color: Colors.blue,
                   ),
                 ),
               ),
               const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      userName,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      userEmail,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.white70,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        userRole.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    userName,
+                    'Level $userLevel',
                     style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$userPoints XP',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'Next Level: ${userLevel + 1}',
+                    style: const TextStyle(
+                      fontSize: 14,
                       color: Colors.white,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    userEmail,
+                    '$pointsToNextLevel XP needed',
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 12,
                       color: Colors.white70,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  RoleChip(role: userRole),
                 ],
               ),
             ],
           ),
-
-          const SizedBox(height: 20),
-
-          /// Level & points row
-          Row(
-            children: [
-              const Icon(Icons.flash_on, color: Colors.yellow, size: 18),
-              const SizedBox(width: 6),
-              Text(
-                'Level $userLevel',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(width: 16),
-              const Icon(Icons.star, color: Colors.yellow, size: 18),
-              const SizedBox(width: 6),
-              Text(
-                '$userPoints pts',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-
           const SizedBox(height: 12),
-
-          /// Progress bar (calculate based on points)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: _calculateProgressValue(),
-              minHeight: 8,
-              backgroundColor: Colors.white24,
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.yellow),
-            ),
-          ),
-
-          const SizedBox(height: 6),
-
-          Text(
-            '$pointsToNextLevel pts to level ${userLevel + 1}',
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.white70,
+          SizedBox(
+            height: 8,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                backgroundColor: Colors.white.withOpacity(0.3),
+                valueColor: const AlwaysStoppedAnimation(Colors.white),
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // Calculate progress value (0.0 to 1.0)
-  double _calculateProgressValue() {
-    // Simple calculation: assuming each level needs 200 points
-    const pointsPerLevel = 200;
-    final currentLevelPoints = userPoints % pointsPerLevel;
-    return currentLevelPoints / pointsPerLevel;
-  }
-}
-
-class RoleChip extends StatelessWidget {
-  final String role;
-
-  const RoleChip({super.key, required this.role});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        role,
-        style: const TextStyle(
-          fontSize: 12,
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-        ),
       ),
     );
   }

@@ -11,6 +11,9 @@ class FirestoreService {
   /// 🔹 GET QUIZ QUESTIONS BY SUBJECT + DIFFICULTY
   Future<List<QuizQuestion>> getQuestions(String subject, String difficulty) async {
     try {
+      subject = subject.trim();
+      difficulty = difficulty.trim();
+
       final snapshot = await _db
           .collection('quiz_questions')
           .where('subject', isEqualTo: subject)
@@ -22,12 +25,15 @@ class FirestoreService {
 
         return QuizQuestion(
           id: doc.id,
-          question: data['question'] as String,
-          options: List<String>.from(data['options']),
-          correctAnswer: int.parse(data['correctAnswer'].toString()), // ✅ FIX
-          subject: data['subject'] as String,
-          difficulty: data['difficulty'] as String,
-          lecturerId: data['lecturerId'] as String,
+          // ✅ handle both 'question' and 'questions'
+          question: (data['question'] ?? data['questions'] ?? '').toString(),
+          options: data['options'] != null
+              ? List<String>.from(data['options'])
+              : [],
+          correctAnswer: int.tryParse(data['correctAnswer']?.toString() ?? '0') ?? 0,
+          subject: (data['subject'] ?? '').toString(),
+          difficulty: (data['difficulty'] ?? '').toString(),
+          lecturerId: (data['lecturerId'] ?? '').toString(),
         );
       }).toList();
     } catch (e) {
@@ -37,20 +43,57 @@ class FirestoreService {
   }
 
 
-  /// 🔹 GET UNIQUE SUBJECTS
+  /// 🔹 GET ALL UNIQUE SUBJECTS
   Future<List<String>> getSubjects() async {
     try {
       final snapshot = await _db.collection('quiz_questions').get();
       final subjects = snapshot.docs
-          .map((doc) => doc['subject'] as String)
+          .map((doc) => (doc['subject'] ?? '').toString())
+          .where((s) => s.isNotEmpty)
           .toSet()
           .toList();
-
-      print('Subjects fetched: $subjects'); // debug
+      subjects.sort(); // optional alphabetical order
       return subjects;
     } catch (e) {
       print('❌ ERROR FETCHING SUBJECTS: $e');
       return [];
+    }
+  }
+
+  /// 🔹 GET USER AVERAGE SCORES PER SUBJECT
+  Future<Map<String, double>> getUserAverageScores(String userId) async {
+    try {
+      final snapshot = await _db
+          .collection('quiz_results')
+          .where('userId', isEqualTo: userId)
+          .get();
+
+      Map<String, List<double>> scores = {};
+
+      for (var doc in snapshot.docs) {
+        final data = doc.data();
+        final subject = (data['subject'] ?? '').toString();
+        final percentage = (data['percentage'] as num?)?.toDouble() ?? 0.0;
+
+        if (subject.isEmpty) continue;
+
+        if (!scores.containsKey(subject)) {
+          scores[subject] = [];
+        }
+        scores[subject]!.add(percentage);
+      }
+
+      // Compute average per subject
+      Map<String, double> avgScores = {};
+      scores.forEach((key, list) {
+        final sum = list.fold(0.0, (prev, e) => prev + e);
+        avgScores[key] = sum / list.length;
+      });
+
+      return avgScores;
+    } catch (e) {
+      print('❌ ERROR FETCHING USER AVERAGE SCORES: $e');
+      return {};
     }
   }
 
@@ -61,27 +104,25 @@ class FirestoreService {
     required String difficulty,
     required int score,
     required int total,
+    bool isAIMode = false,
   }) async {
     try {
       final userUid = currentUid;
       if (userUid.isEmpty) throw Exception('User not signed in');
 
       final data = {
-        'userId': userId, // usually email or user identifier
-        'userUid': userUid, // required by Firestore rules
-        'subject': subject,
-        'difficulty': difficulty,
+        'userId': userId,
+        'userUid': userUid,
+        'subject': subject.trim(),
+        'difficulty': difficulty.trim(),
         'score': score,
         'total': total,
         'percentage': ((score / total) * 100).round(),
+        'isAIMode': isAIMode,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
-      print('Saving quiz result with data: $data'); // debug
-
       await _db.collection('quiz_results').add(data);
-
-      print('✅ Quiz result saved');
     } catch (e) {
       print('❌ ERROR SAVING QUIZ RESULT: $e');
     }
@@ -97,17 +138,13 @@ class FirestoreService {
         'question': question.question,
         'options': question.options,
         'correctAnswer': question.correctAnswer,
-        'subject': question.subject,
-        'difficulty': question.difficulty,
-        'lecturerId': uid, // required by Firestore rules
+        'subject': question.subject.trim(),
+        'difficulty': question.difficulty.trim(),
+        'lecturerId': uid,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
-      print('Creating quiz question: $data'); // debug
-
       await _db.collection('quiz_questions').add(data);
-
-      print('✅ Quiz question created');
     } catch (e) {
       print('❌ ERROR CREATING QUIZ QUESTION: $e');
     }
@@ -119,13 +156,9 @@ class FirestoreService {
       final uid = currentUid;
       if (uid.isEmpty) throw Exception('User not signed in');
 
-      updates['lecturerId'] = uid; // ensure rules pass
-
-      print('Updating quiz question $questionId with $updates');
+      updates['lecturerId'] = uid;
 
       await _db.collection('quiz_questions').doc(questionId).update(updates);
-
-      print('✅ Quiz question updated');
     } catch (e) {
       print('❌ ERROR UPDATING QUIZ QUESTION: $e');
     }
@@ -139,21 +172,17 @@ class FirestoreService {
 
       final data = {
         ...materialData,
-        'uploadedById': uid, // required by rules
+        'uploadedById': uid,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
-      print('Uploading learning material: $data');
-
       await _db.collection('learning_materials').add(data);
-
-      print('✅ Learning material uploaded');
     } catch (e) {
       print('❌ ERROR UPLOADING MATERIAL: $e');
     }
   }
 
-  /// 🔹 SEND NOTIFICATION (Lecturer)
+  /// 🔹 SEND NOTIFICATION
   Future<void> sendNotification({
     required String userId,
     required String title,
@@ -172,13 +201,45 @@ class FirestoreService {
         'created_at': FieldValue.serverTimestamp(),
       };
 
-      print('Sending notification: $data');
-
       await _db.collection('notifications').add(data);
-
-      print('✅ Notification sent');
     } catch (e) {
       print('❌ ERROR SENDING NOTIFICATION: $e');
+    }
+  }
+
+  /// 🔹 GET AI RECOMMENDATION
+  Future<Map<String, dynamic>> getAIRecommendation(String userId) async {
+    try {
+      final snapshot = await _db
+          .collection('ai_recommendations')
+          .where('userId', isEqualTo: userId)
+          .orderBy('createdAt', descending: true)
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isEmpty) {
+        // Default recommendation if none exists
+        return {
+          'subject': 'Physics',
+          'recommendedDifficulty': 'Medium',
+          'averageScore': 70.0,
+          'priority': 'MEDIUM',
+          'targetScore': 80,
+          'description': 'We recommend practicing Physics at Medium difficulty.',
+        };
+      }
+
+      return snapshot.docs.first.data();
+    } catch (e) {
+      print('❌ ERROR FETCHING AI RECOMMENDATION: $e');
+      return {
+        'subject': 'Physics',
+        'recommendedDifficulty': 'Medium',
+        'averageScore': 70.0,
+        'priority': 'MEDIUM',
+        'targetScore': 80,
+        'description': 'We recommend practicing Physics at Medium difficulty.',
+      };
     }
   }
 }

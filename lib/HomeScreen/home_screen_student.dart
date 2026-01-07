@@ -164,8 +164,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         context,
         MaterialPageRoute(
           builder: (_) => AIExplanationScreen(
-            userId: userEmail,
-            recommendation: recommendation,
+            userId: userEmail, // ✅ only userId is needed
           ),
         ),
       );

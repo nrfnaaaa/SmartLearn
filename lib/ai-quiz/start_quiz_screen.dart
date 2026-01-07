@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:se_lab_project/firestore_service.dart';
-import 'quiz_question_screen.dart';
-import 'ai_quiz_screen.dart'; // Import AIQuizScreen
+import 'quiz_question_screen.dart' as question_screen;
 
 class StartQuizScreen extends StatefulWidget {
   final String userId;
@@ -16,17 +15,21 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   String selectedSubject = '';
 
-  /// 🔹 START QUIZ
+  /// 🔹 START NORMAL QUIZ
   Future<void> _startQuiz(String difficulty) async {
     final cleanSubject = selectedSubject.trim();
     final cleanDifficulty = difficulty.trim();
 
     try {
-      final questions = await _firestoreService.getQuestions(cleanSubject, cleanDifficulty);
+      final questions =
+      await _firestoreService.getQuestions(cleanSubject, cleanDifficulty);
 
       if (questions.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No questions found for $cleanSubject ($cleanDifficulty)')),
+          SnackBar(
+            content: Text(
+                'No questions found for $cleanSubject ($cleanDifficulty)'),
+          ),
         );
         return;
       }
@@ -34,11 +37,12 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => QuizQuestionScreen(
+          builder: (_) => question_screen.QuizQuestionScreen(
             questions: questions,
             subject: cleanSubject,
             difficulty: cleanDifficulty,
             userId: widget.userId,
+            isAIMode: false, // Normal quiz mode
           ),
         ),
       );
@@ -49,6 +53,7 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
     }
   }
 
+  /// 🔹 FETCH SUBJECTS
   Future<List<String>> _fetchSubjects() async {
     return await _firestoreService.getSubjects();
   }
@@ -64,7 +69,7 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // HEADER WITH IOS-STYLE ARROW
+              // HEADER
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -81,11 +86,8 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // IOS-STYLE ARROW ONLY
                     GestureDetector(
-                      onTap: () {
-                        Navigator.pop(context);
-                      },
+                      onTap: () => Navigator.pop(context),
                       child: Container(
                         width: 40,
                         height: 40,
@@ -102,9 +104,7 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 16),
-
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 8),
                       child: Column(
@@ -133,75 +133,6 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                 ),
               ),
 
-              const SizedBox(height: 16),
-
-              // AI RECOMMENDATION (static for now)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFB14DFF), Color(0xFFFF4D8D)]),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'AI Recommendation',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Based on your recent performance, we recommend practising Physics at Medium difficulty',
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () {
-                          // Navigate to AIQuizScreen instead of starting quiz directly
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => AIQuizScreen(userId: widget.userId),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.deepPurple,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        ),
-                        child: const Text(
-                          'Start Recommended Quiz',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
               const SizedBox(height: 24),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
@@ -215,7 +146,7 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
               ),
               const SizedBox(height: 12),
 
-              // FETCH SUBJECTS FROM DATABASE
+              // SUBJECTS LIST
               FutureBuilder<List<String>>(
                 future: _fetchSubjects(),
                 builder: (context, snapshot) {
@@ -417,7 +348,8 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                padding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               ),
               child: const Text('Start'),
             ),

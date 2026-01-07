@@ -9,6 +9,7 @@ class QuizQuestionScreen extends StatefulWidget {
   final String subject;
   final String difficulty;
   final String userId;
+  final bool isAIMode; // <-- NEW
 
   const QuizQuestionScreen({
     super.key,
@@ -16,6 +17,7 @@ class QuizQuestionScreen extends StatefulWidget {
     required this.subject,
     required this.difficulty,
     required this.userId,
+    this.isAIMode = false,
   });
 
   @override
@@ -28,8 +30,22 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   int _score = 0;
   bool _isSaving = false;
   List<bool> _isCorrect = [];
+  String _currentDifficulty = '';
 
-  /// 🔹 SAVE QUIZ RESULT TO FIRESTORE (FIXED VERSION)
+  // Track correct answers per difficulty for AI feedback
+  Map<String, int> _correctPerDifficulty = {
+    'Easy': 0,
+    'Medium': 0,
+    'Hard': 0,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _currentDifficulty = widget.difficulty;
+  }
+
+  /// 🔹 SAVE QUIZ RESULT TO FIRESTORE
   Future<void> _saveQuizResult() async {
     try {
       setState(() {
@@ -37,54 +53,30 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       });
 
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        print('❌ No user logged in');
-        return;
-      }
-
-      print('👤 Current user:');
-      print('  Email: ${user.email}');
-      print('  UID: ${user.uid}');
+      if (user == null) return;
 
       final totalQuestions = widget.questions.length;
       final percentage = ((_score / totalQuestions) * 100).round();
 
       final quizData = {
-        'userId': user.email, // Store email for readability
-        'userUid': user.uid,  // Store UID for security rules
+        'userId': user.email,
+        'userUid': user.uid,
         'subject': widget.subject,
         'difficulty': widget.difficulty,
         'score': _score,
         'total': totalQuestions,
         'percentage': percentage,
+        'perDifficulty': _correctPerDifficulty, // Track AI feedback
         'createdAt': FieldValue.serverTimestamp(),
       };
 
-      print('📝 Attempting to save quiz data:');
-      print(quizData);
-
-      final docRef = await FirebaseFirestore.instance
-          .collection('quiz_results')
-          .add(quizData);
-
-      print('✅ Quiz result saved! Document ID: ${docRef.id}');
-
-      // Verify it was saved
-      final savedDoc = await docRef.get();
-      print('📋 Saved document data:');
-      print(savedDoc.data());
-
+      await FirebaseFirestore.instance.collection('quiz_results').add(quizData);
     } catch (e) {
-      print('❌ Error saving quiz result: $e');
-      print('📋 Error details: ${e.toString()}');
-
-      // Show detailed error to user
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to save result: ${e.toString()}'),
             backgroundColor: Colors.red,
-            duration: const Duration(seconds: 5),
           ),
         );
       }
@@ -101,15 +93,30 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   void _submitAnswer() {
     if (_selectedAnswer == null) return;
 
-    final currentQuestion = widget.questions[_currentQuestionIndex];
-    final isCorrect = _selectedAnswer == currentQuestion.correctAnswer;
+    final question = widget.questions[_currentQuestionIndex];
+    final isCorrect = _selectedAnswer == question.correctAnswer;
 
     setState(() {
       _isCorrect.add(isCorrect);
-      if (isCorrect) _score++;
+      if (isCorrect) {
+        _score++;
+        if (widget.isAIMode) _correctPerDifficulty[_currentDifficulty] =
+            (_correctPerDifficulty[_currentDifficulty] ?? 0) + 1;
+      }
     });
 
-    // Move to next question or finish quiz
+    // AI adaptive logic
+    if (widget.isAIMode && _currentQuestionIndex < widget.questions.length - 1) {
+      if (isCorrect) {
+        if (_currentDifficulty == 'Easy') _currentDifficulty = 'Medium';
+        else if (_currentDifficulty == 'Medium') _currentDifficulty = 'Hard';
+      } else {
+        if (_currentDifficulty == 'Hard') _currentDifficulty = 'Medium';
+        else if (_currentDifficulty == 'Medium') _currentDifficulty = 'Easy';
+      }
+    }
+
+    // Move to next question or finish
     if (_currentQuestionIndex < widget.questions.length - 1) {
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
@@ -120,13 +127,12 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         }
       });
     } else {
-      // Quiz completed - save result and show results screen
       _saveQuizResult().then((_) {
         if (mounted) {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (context) => QuizResultScreen(
+              builder: (_) => QuizResultScreen(
                 quizTitle: '${widget.subject} Quiz',
                 score: _score,
                 total: widget.questions.length,
@@ -161,7 +167,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Question number and progress
+          // Question number and score
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -211,7 +217,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               Color borderColor = Colors.grey.shade300;
 
               if (isSelected) {
-                backgroundColor = isCorrectAnswer ? Colors.green.shade100 : Colors.red.shade100;
+                backgroundColor =
+                isCorrectAnswer ? Colors.green.shade100 : Colors.red.shade100;
                 borderColor = isCorrectAnswer ? Colors.green : Colors.red;
               } else if (isSubmitted && isCorrectAnswer) {
                 backgroundColor = Colors.green.shade50;
@@ -232,10 +239,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   decoration: BoxDecoration(
                     color: backgroundColor,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: borderColor,
-                      width: 2,
-                    ),
+                    border: Border.all(color: borderColor, width: 2),
                   ),
                   child: Row(
                     children: [
@@ -250,7 +254,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                         ),
                         child: Center(
                           child: Text(
-                            String.fromCharCode(65 + index), // A, B, C, D
+                            String.fromCharCode(65 + index),
                             style: TextStyle(
                               color: isSelected ? Colors.white : Colors.black,
                               fontWeight: FontWeight.bold,
@@ -347,7 +351,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.subject} Quiz (${widget.difficulty})'),
+        title: Text('${widget.subject} Quiz ($_currentDifficulty)'),
         backgroundColor: const Color(0xFF5B6CFF),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -356,7 +360,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               context: context,
               builder: (context) => AlertDialog(
                 title: const Text('Leave Quiz?'),
-                content: const Text('Your progress will be lost if you leave the quiz.'),
+                content: const Text(
+                    'Your progress will be lost if you leave the quiz.'),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -379,15 +384,9 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Progress indicator
             _buildProgressIndicator(),
-
-            // Question card
             Expanded(child: _buildQuestionCard()),
-
             const SizedBox(height: 20),
-
-            // Quiz info
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -397,18 +396,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
+                  _buildInfoItem(icon: Icons.subject, label: widget.subject),
+                  _buildInfoItem(icon: Icons.speed, label: _currentDifficulty),
                   _buildInfoItem(
-                    icon: Icons.subject,
-                    label: widget.subject,
-                  ),
-                  _buildInfoItem(
-                    icon: Icons.speed,
-                    label: widget.difficulty,
-                  ),
-                  _buildInfoItem(
-                    icon: Icons.quiz,
-                    label: '${widget.questions.length} Qs',
-                  ),
+                      icon: Icons.quiz, label: '${widget.questions.length} Qs'),
                 ],
               ),
             ),

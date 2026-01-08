@@ -1,4 +1,3 @@
-// quiz_question_model.dart
 class QuizQuestion {
   final String id;
   final String question;
@@ -18,7 +17,6 @@ class QuizQuestion {
     required this.lecturerId,
   });
 
-  /// Factory constructor to create a QuizQuestion from Firestore
   factory QuizQuestion.fromFirestore(
       Map<String, dynamic> data,
       String documentId,
@@ -34,7 +32,6 @@ class QuizQuestion {
     );
   }
 
-  /// Convert QuizQuestion to a Map for Firestore
   Map<String, dynamic> toFirestore() {
     return {
       'question': question,
@@ -47,7 +44,6 @@ class QuizQuestion {
     };
   }
 
-  /// Create a copy of QuizQuestion with updated fields
   QuizQuestion copyWith({
     String? id,
     String? question,

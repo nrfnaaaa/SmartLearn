@@ -10,9 +10,8 @@ class LecturerLearningMaterialsPage extends StatefulWidget {
   final Function(String) onNavigate;
   final VoidCallback onBack;
   final VoidCallback? onLogout;
-  final String currentUserId; // Added: current user ID
-  final String currentUserName; // Added: current user name
-
+  final String currentUserId;
+  final String currentUserName;
   const LecturerLearningMaterialsPage({
     super.key,
     required this.materials,

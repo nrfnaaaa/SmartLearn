@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:se_lab_project/firestore_service.dart';
 import 'quiz_question_screen.dart' as question_screen;
@@ -15,16 +16,15 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   String selectedSubject = '';
 
-  /// 🔹 START NORMAL QUIZ
   Future<void> _startQuiz(String difficulty) async {
     final cleanSubject = selectedSubject.trim();
     final cleanDifficulty = difficulty.trim();
 
     try {
-      final questions =
+      final allQuestions =
       await _firestoreService.getQuestions(cleanSubject, cleanDifficulty);
 
-      if (questions.isEmpty) {
+      if (allQuestions.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -33,6 +33,9 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
         );
         return;
       }
+
+      allQuestions.shuffle(Random());
+      final questions = allQuestions.take(6).toList();
 
       Navigator.push(
         context,
@@ -53,7 +56,6 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
     }
   }
 
-  /// 🔹 FETCH SUBJECTS
   Future<List<String>> _fetchSubjects() async {
     return await _firestoreService.getSubjects();
   }
@@ -86,47 +88,50 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            color: Colors.white,
-                            size: 20,
+                    // Back arrow and title in the same row
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 15),
+                        Expanded(
+                          child: Text(
+                            'Start a Quiz',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 22,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
+                    // Subtitle
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Start a Quiz',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Choose a topic and difficulty to begin your learning journey',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        'Choose a topic and difficulty to begin your learning journey',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ],
@@ -146,7 +151,6 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
               ),
               const SizedBox(height: 12),
 
-              // SUBJECTS LIST
               FutureBuilder<List<String>>(
                 future: _fetchSubjects(),
                 builder: (context, snapshot) {
@@ -188,6 +192,14 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                         case 'chemistry':
                           icon = Icons.biotech;
                           color = Colors.orange;
+                          break;
+                        case 'biology':
+                          icon = Icons.psychology; // DNA/brain icon for biology
+                          color = Colors.pink; // Pink color for biology
+                          break;
+                        case 'english':
+                          icon = Icons.language; // Language icon for English
+                          color = Colors.teal; // Teal color for English
                           break;
                         default:
                           icon = Icons.book;
@@ -340,6 +352,7 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                 ],
               ),
             ),
+            const SizedBox(width: 12),
             ElevatedButton(
               onPressed: selectedSubject.isEmpty ? null : () => _startQuiz(title),
               style: ElevatedButton.styleFrom(
@@ -349,9 +362,16 @@ class _StartQuizScreenState extends State<StartQuizScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 padding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
-              child: const Text('Start'),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Start'),
+                  SizedBox(width: 4),
+                  Icon(Icons.chevron_right, size: 18),
+                ],
+              ),
             ),
           ],
         ),

@@ -1,4 +1,3 @@
-// analytics-dashboard/screens/analytics_screen.dart
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -38,7 +37,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     try {
       String? userEmail;
 
-      // Determine which user's data to fetch
       if (widget.userId != null) {
         userEmail = widget.userId;
       } else {
@@ -59,7 +57,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
       print('Fetching analytics for user: $userEmail');
 
-      // Fetch quiz results from root collection
       final querySnapshot = await _firestore
           .collection('quiz_results')
           .where('userId', isEqualTo: userEmail)
@@ -72,10 +69,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         _quizAttempts = querySnapshot.docs.map((doc) {
           final data = doc.data() as Map<String, dynamic>;
 
-          // Debug print
           print('Processing document ${doc.id}: $data');
 
-          // Parse createdAt
           DateTime createdAtDate;
           final createdAt = data['createdAt'];
 
@@ -84,7 +79,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           } else if (createdAt is DateTime) {
             createdAtDate = createdAt;
           } else {
-            // Try to parse string or use current date
             try {
               if (createdAt is String) {
                 createdAtDate = DateTime.parse(createdAt);
@@ -97,7 +91,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             }
           }
 
-          // Parse percentage - handle different types
           double percentage;
           final percentageValue = data['percentage'];
           if (percentageValue is int) {
@@ -125,14 +118,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
         print('Successfully processed ${_quizAttempts.length} attempts');
 
-        // Debug: show first attempt
         if (_quizAttempts.isNotEmpty) {
           print('First attempt: ${_quizAttempts.first}');
         }
       } else {
         print('No quiz results found for user: $userEmail');
 
-        // Debug: check if collection exists and has any documents
         try {
           final allResults = await _firestore
               .collection('quiz_results')
@@ -150,7 +141,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         }
       }
 
-      // Process data for analytics
       _future = Future.value(_processAnalyticsData());
     } catch (e) {
       print('Error loading analytics: $e');
@@ -168,16 +158,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       return _getEmptyAnalytics();
     }
 
-    // Calculate basic statistics
     final totalQuizzes = _quizAttempts.length;
     print('Total quizzes: $totalQuizzes');
 
-    // Average score
     final avgScore = _quizAttempts.fold(0.0, (sum, attempt) =>
     sum + (attempt['percentage'] as double)) / totalQuizzes;
     print('Average score: $avgScore');
 
-    // Improvement calculation (last 5 vs first 5)
     double improvement = 0;
     if (totalQuizzes >= 10) {
       final sortedByDate = List<Map<String, dynamic>>.from(_quizAttempts)
@@ -202,19 +189,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       print('Improvement (2-9 quizzes): $improvement');
     }
 
-    // Performance over time (last 10 attempts)
     final lastTen = _quizAttempts.take(10).toList();
     final performanceOverTime = lastTen.map((a) =>
     (a['percentage'] as double)).toList();
 
     print('Performance over time: $performanceOverTime');
 
-    // Fill with zeros if less than 10 attempts
     while (performanceOverTime.length < 10) {
       performanceOverTime.add(0.0);
     }
 
-    // Topic performance
     final topicPerformance = <String, double>{};
     final topicCounts = <String, List<double>>{};
 
@@ -235,7 +219,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     print('Topic performance: $topicPerformance');
 
-    // Difficulty distribution
     final difficultyCounts = {'Easy': 0, 'Medium': 0, 'Hard': 0};
     for (final attempt in _quizAttempts) {
       final difficulty = (attempt['difficulty'] as String);
@@ -251,7 +234,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     print('Difficulty distribution: $difficultyDistribution');
 
-    // Strong and weak topics
     final sortedTopics = topicPerformance.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
@@ -263,7 +245,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     print('Strong topics: $strongTopics');
     print('Weak topics: $weakTopics');
 
-    // Recent activities
     final recentActivities = _quizAttempts.take(3).map((attempt) {
       return RecentActivity(
         topic: (attempt['subject'] as String),
@@ -542,65 +523,76 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   /* ---------------- CLEAN GRADIENT HEADER ---------------- */
   Widget _buildCleanHeader() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 60, 16, 40),
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(20),
-          bottomRight: Radius.circular(20),
+    return SafeArea(
+      bottom: false, // ✅ protect top only
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF4A6CF7), Color(0xFF9B5CF6)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.only(
+            bottomLeft: Radius.circular(20),
+            bottomRight: Radius.circular(20),
+          ),
         ),
-        gradient: LinearGradient(
-          colors: [Color(0xFF4A6CF7), Color(0xFF9B5CF6)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Column(
-        children: [
-          // Back button only at the top
-          Row(
-            children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: 20,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 30),
-
-          // "Performance Analytics" text centered
-          const Center(
-            child: Text(
-              'Performance Analytics',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
+                const SizedBox(width: 15),
+                const Expanded(
+                  child: Text(
+                    'Performance Analytics',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 22,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                'Track your progress, identify strengths, and improve your learning journey',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  /* ---------------- SUMMARY CARDS ---------------- */
+
   Widget _summaryCards(AnalyticsData data) {
     return GridView.count(
       crossAxisCount: 2,

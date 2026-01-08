@@ -7,7 +7,6 @@ class AuthService {
   final fb.FirebaseAuth _auth = fb.FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // ================= SAVE FCM TOKEN =================
   Future<void> saveFcmToken(String uid) async {
     try {
       final fcmToken = await FirebaseMessaging.instance.getToken();
@@ -23,7 +22,6 @@ class AuthService {
     }
   }
 
-  // ================= LOGIN =================
   Future<AppUser> login({
     required String email,
     required String password,
@@ -56,7 +54,6 @@ class AuthService {
     }
   }
 
-  // Add this inside your AuthService class
   Future<AppUser> register({
     required String email,
     required String password,
@@ -66,7 +63,6 @@ class AuthService {
     try {
       print('🔐 AuthService: Starting registration for $email');
 
-      // 1. Create Firebase Auth user
       final userCredential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
@@ -74,7 +70,6 @@ class AuthService {
       final uid = userCredential.user!.uid;
       print('✅ Firebase Auth created user with UID: $uid');
 
-      // 2. Create Firestore user document
       final userData = {
         'uid': uid,
         'fullName': fullName.trim(),
@@ -88,7 +83,6 @@ class AuthService {
       await _firestore.collection('users').doc(uid).set(userData);
       print('✅ Firestore user document created at users/$uid');
 
-      // 3. If Student, create corresponding student profile
       if (role.toLowerCase() == 'student') {
         final student = Student(
           id: uid,
@@ -108,7 +102,6 @@ class AuthService {
         print('✅ Firestore student document created at students/$uid');
       }
 
-      // 4. Return AppUser
       return AppUser(
         uid: uid,
         fullName: fullName.trim(),
@@ -122,11 +115,8 @@ class AuthService {
     }
   }
 
-
-  // ================= LOGOUT =================
   Future<void> signOut() async => await _auth.signOut();
 
-  // ================= GET CURRENT USER =================
   Future<AppUser?> getCurrentUserData() async {
     final user = _auth.currentUser;
     if (user == null) return null;
@@ -143,7 +133,6 @@ class AuthService {
     }
   }
 
-  // ================= UPDATE USER =================
   Future<void> updateUser(String uid, Map<String, dynamic> data) async {
     try {
       await _firestore.collection('users').doc(uid).update({
@@ -156,17 +145,14 @@ class AuthService {
     }
   }
 
-  // ================= USER DOCUMENT STREAM =================
   Stream<DocumentSnapshot> userDocumentStream(String uid) {
     return _firestore.collection('users').doc(uid).snapshots();
   }
 
-  // ================= USER AUTH STATE STREAM =================
   Stream<fb.User?> get authStateChanges {
     return _auth.authStateChanges();
   }
 
-  // ================= PASSWORD RESET =================
   Future<void> sendPasswordResetEmail(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
@@ -176,7 +162,6 @@ class AuthService {
     }
   }
 
-  // ================= UPDATE EMAIL =================
   Future<void> updateEmail(String newEmail) async {
     final user = _auth.currentUser;
     if (user != null) {
@@ -193,7 +178,6 @@ class AuthService {
     }
   }
 
-  // ================= UPDATE PASSWORD =================
   Future<void> updatePassword(String newPassword) async {
     final user = _auth.currentUser;
     if (user != null) {
@@ -206,7 +190,6 @@ class AuthService {
     }
   }
 
-  // ================= DELETE ACCOUNT =================
   Future<void> deleteAccount() async {
     final user = _auth.currentUser;
     if (user != null) {
@@ -221,7 +204,6 @@ class AuthService {
     }
   }
 
-  // ================= REAUTHENTICATE =================
   Future<void> reauthenticate(String email, String password) async {
     final user = _auth.currentUser;
     if (user != null) {
@@ -238,7 +220,6 @@ class AuthService {
     }
   }
 
-  // ================= GET USER BY ID =================
   Future<AppUser?> getUserById(String uid) async {
     try {
       final doc = await _firestore.collection('users').doc(uid).get();
@@ -250,7 +231,6 @@ class AuthService {
     }
   }
 
-  // ================= CHECK IF USER EXISTS =================
   Future<bool> userExists(String uid) async {
     try {
       final doc = await _firestore.collection('users').doc(uid).get();
@@ -261,7 +241,6 @@ class AuthService {
     }
   }
 
-  // ================= LISTEN TO USER CHANGES =================
   Stream<AppUser?> streamUserData(String uid) {
     return _firestore.collection('users').doc(uid).snapshots().map((doc) {
       if (!doc.exists) return null;

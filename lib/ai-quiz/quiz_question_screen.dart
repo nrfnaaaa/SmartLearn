@@ -9,7 +9,7 @@ class QuizQuestionScreen extends StatefulWidget {
   final String subject;
   final String difficulty;
   final String userId;
-  final bool isAIMode; // <-- NEW
+  final bool isAIMode;
 
   const QuizQuestionScreen({
     super.key,
@@ -45,7 +45,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     _currentDifficulty = widget.difficulty;
   }
 
-  /// 🔹 SAVE QUIZ RESULT TO FIRESTORE
   Future<void> _saveQuizResult() async {
     try {
       setState(() {
@@ -66,7 +65,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         'score': _score,
         'total': totalQuestions,
         'percentage': percentage,
-        'perDifficulty': _correctPerDifficulty, // Track AI feedback
+        'perDifficulty': _correctPerDifficulty,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
@@ -89,7 +88,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     }
   }
 
-  /// 🔹 SUBMIT ANSWER AND MOVE TO NEXT QUESTION
   void _submitAnswer() {
     if (_selectedAnswer == null) return;
 
@@ -105,7 +103,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       }
     });
 
-    // AI adaptive logic
     if (widget.isAIMode && _currentQuestionIndex < widget.questions.length - 1) {
       if (isCorrect) {
         if (_currentDifficulty == 'Easy') _currentDifficulty = 'Medium';
@@ -116,7 +113,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       }
     }
 
-    // Move to next question or finish
     if (_currentQuestionIndex < widget.questions.length - 1) {
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
@@ -147,7 +143,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     }
   }
 
-  /// 🔹 BUILD QUESTION CARD
   Widget _buildQuestionCard() {
     final question = widget.questions[_currentQuestionIndex];
 
@@ -167,7 +162,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Question number and score
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -192,7 +186,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
 
           const SizedBox(height: 16),
 
-          // Question text
           Text(
             question.question,
             style: const TextStyle(
@@ -203,7 +196,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
 
           const SizedBox(height: 24),
 
-          // Options
           Column(
             children: question.options.asMap().entries.map((entry) {
               final index = entry.key;
@@ -279,8 +271,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           ),
 
           const SizedBox(height: 24),
-
-          // Submit/Next button
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
@@ -318,7 +308,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     );
   }
 
-  /// 🔹 BUILD PROGRESS INDICATOR
   Widget _buildProgressIndicator() {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),

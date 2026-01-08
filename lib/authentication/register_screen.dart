@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../authentication/auth_service.dart';
-import '../learning_materials/models.dart';
 import '../authentication/lecturer_main.dart';
 import 'login_screen.dart';
 
@@ -22,14 +21,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _selectedRole = 'Student';
   bool _isLoading = false;
   String _error = '';
-  String? _userId; // For saving FCM token
+  String? _userId;
 
   String get _fullEmail =>
       _selectedRole.toLowerCase() == 'student'
           ? '${_usernameController.text.trim()}@siswa.unimas.my'
           : '${_usernameController.text.trim()}@unimas.my';
 
-  // ================= REGISTER =================
   Future<void> _register() async {
     if (_fullNameController.text.trim().isEmpty) {
       setState(() => _error = 'Please enter your full name');
@@ -50,7 +48,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      // Call AuthService.register
       final appUser = await _authService.register(
         email: _fullEmail,
         password: _passwordController.text.trim(),
@@ -60,7 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       _userId = appUser.uid;
 
-      // Save FCM token if student
+
       if (appUser.isStudent) {
         await _saveFcmToken(appUser.uid);
       }
@@ -72,8 +69,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           duration: const Duration(seconds: 3),
         ),
       );
-
-      // Navigate based on role
       if (appUser.isLecturer) {
         Navigator.pushReplacement(
           context,
@@ -96,7 +91,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  // ================= SAVE FCM TOKEN =================
   Future<void> _saveFcmToken(String userId) async {
     try {
       final fcmToken = await FirebaseMessaging.instance.getToken();

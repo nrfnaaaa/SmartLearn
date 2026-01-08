@@ -8,11 +8,13 @@ import 'package:se_lab_project/learning_materials/models.dart';
 class LecturerProfileScreen extends StatelessWidget {
   final AppUser? user; // Make it optional for backward compatibility
   final VoidCallback? onLogout; // Optional logout callback
+  final Function(String)? onNavigate; // Navigation callback for bottom nav
 
   const LecturerProfileScreen({
     super.key,
     this.user,
     this.onLogout,
+    this.onNavigate,
   });
 
   @override
@@ -30,6 +32,7 @@ class LecturerProfileScreen extends StatelessWidget {
       return Scaffold(
         backgroundColor: const Color(0xFFF5F7FB),
         body: _buildWithUserData(context, user!),
+        bottomNavigationBar: _buildBottomNavigation(context),
       );
     }
 
@@ -67,6 +70,7 @@ class LecturerProfileScreen extends StatelessWidget {
           return _buildWithUserData(context, appUser);
         },
       ),
+      bottomNavigationBar: _buildBottomNavigation(context),
     );
   }
 
@@ -150,30 +154,10 @@ class LecturerProfileScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Row: Custom Back Arrow + Settings
+          // Top Row: Settings Icon Only (back arrow removed)
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              // Custom Back Arrow (as requested)
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
-
               // Settings Icon
               GestureDetector(
                 onTap: () {
@@ -547,6 +531,110 @@ class LecturerProfileScreen extends StatelessWidget {
             Navigator.pop(context);
           }
         },
+      ),
+    );
+  }
+
+  // ================= BOTTOM NAVIGATION BAR =================
+  Widget _buildBottomNavigation(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Colors.grey[200]!)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(25),
+            blurRadius: 10,
+            spreadRadius: 2,
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildNavItem(
+            icon: Icons.analytics,
+            label: 'Home',
+            isActive: false,
+            onTap: () {
+              if (onNavigate != null) {
+                onNavigate!('home');
+              } else {
+                Navigator.pop(context); // Fallback to go back
+              }
+            },
+          ),
+          _buildNavItem(
+            icon: Icons.cloud_upload,
+            label: 'Upload',
+            isActive: false,
+            onTap: () {
+              if (onNavigate != null) {
+                onNavigate!('learning-materials');
+              } else {
+                // You can navigate to upload screen here if needed
+              }
+            },
+          ),
+          _buildNavItem(
+            icon: Icons.people,
+            label: 'Students',
+            isActive: false,
+            onTap: () {
+              if (onNavigate != null) {
+                onNavigate!('students');
+              } else {
+                // You can navigate to students screen here if needed
+              }
+            },
+          ),
+          _buildNavItem(
+            icon: Icons.person,
+            label: 'Profile',
+            isActive: true,
+            onTap: () {
+              // Already on profile page, do nothing
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNavItem({
+    required IconData icon,
+    required String label,
+    bool isActive = false,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: isActive ? const Color(0xFFF5F3FF) : Colors.grey[100],
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              color: isActive ? const Color(0xFF7C3AED) : const Color(0xFF999999),
+              size: 20,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: isActive ? const Color(0xFF7C3AED) : const Color(0xFF666666),
+              fontSize: 12,
+            ),
+          ),
+        ],
       ),
     );
   }

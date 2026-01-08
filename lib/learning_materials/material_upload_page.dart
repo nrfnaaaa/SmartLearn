@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'models.dart';
-import 'package:se_lab_project/services/material_service.dart'; // Import the service
+import 'package:se_lab_project/services/material_service.dart';
 
 class MaterialUploadPage extends StatefulWidget {
   final AppUser user;
@@ -173,534 +173,585 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Color(0xFF2563EB),
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: widget.onBack,
-        ),
-        title: Text(
-          'Upload Materials',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          if (widget.onLogout != null)
-            IconButton(
-              icon: Icon(Icons.logout, color: Colors.white),
-              onPressed: widget.onLogout,
-              tooltip: 'Logout',
-            ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Content
-            Padding(
-              padding: EdgeInsets.all(24),
+      backgroundColor: const Color(0xFFF7F3FF),
+      body: Column(
+        children: [
+          // HEADER SECTION (Similar to home_screen_time)
+          SafeArea(
+            bottom: false,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF4F6CFF), Color(0xFF9C4DFF)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(32),
+                ),
+              ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Upload Button
-                  Material(
-                    borderRadius: BorderRadius.circular(20),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _showUploadForm = !_showUploadForm;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0xFF2563EB).withOpacity(0.3),
-                              blurRadius: 10,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-                        padding: EdgeInsets.all(24),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.add, color: Colors.white, size: 24),
-                            SizedBox(width: 8),
-                            Text(
-                              'Upload New Material',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 24),
-
-                  // Upload Form
-                  if (_showUploadForm)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
-                            blurRadius: 10,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      padding: EdgeInsets.all(20),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Upload Learning Material',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.grey[900],
-                              ),
-                            ),
-                            SizedBox(height: 16),
-
-                            // Material Title
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Material Title',
-                                hintText: 'e.g., Calculus Fundamentals',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide(color: Colors.grey[200]!),
-                                ),
-                                filled: true,
-                                fillColor: Colors.grey[50],
-                              ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Please enter a title';
-                                }
-                                return null;
-                              },
-                              onChanged: (value) => setState(() => _title = value),
-                            ),
-
-                            SizedBox(height: 16),
-
-                            // Category Dropdown
-                            DropdownButtonFormField<String>(
-                              decoration: InputDecoration(
-                                labelText: 'Category',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide(color: Colors.grey[200]!),
-                                ),
-                                filled: true,
-                                fillColor: Colors.grey[50],
-                              ),
-                              value: _category,
-                              items: _categories.map((category) {
-                                return DropdownMenuItem(
-                                  value: category,
-                                  child: Text(category),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                setState(() {
-                                  _category = value!;
-                                });
-                              },
-                            ),
-
-                            SizedBox(height: 16),
-
-                            // File Type Dropdown
-                            DropdownButtonFormField<String>(
-                              decoration: InputDecoration(
-                                labelText: 'File Type',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide(color: Colors.grey[200]!),
-                                ),
-                                filled: true,
-                                fillColor: Colors.grey[50],
-                              ),
-                              value: _type,
-                              items: _fileTypes.map((type) {
-                                return DropdownMenuItem(
-                                  value: type,
-                                  child: Text(type),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                setState(() {
-                                  _type = value!;
-                                });
-                              },
-                            ),
-
-                            SizedBox(height: 16),
-
-                            // File Size and Chapters
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    decoration: InputDecoration(
-                                      labelText: 'File Size',
-                                      hintText: 'e.g., 2.4 MB',
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                        borderSide: BorderSide(color: Colors.grey[200]!),
-                                      ),
-                                      filled: true,
-                                      fillColor: Colors.grey[50],
-                                    ),
-                                    validator: (value) {
-                                      if (value == null || value.isEmpty) {
-                                        return 'Please enter file size';
-                                      }
-                                      return null;
-                                    },
-                                    onChanged: (value) => setState(() => _size = value),
-                                  ),
-                                ),
-                                SizedBox(width: 16),
-                                Expanded(
-                                  child: TextFormField(
-                                    decoration: InputDecoration(
-                                      labelText: 'Number of Chapters',
-                                      hintText: 'e.g., 8',
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                        borderSide: BorderSide(color: Colors.grey[200]!),
-                                      ),
-                                      filled: true,
-                                      fillColor: Colors.grey[50],
-                                    ),
-                                    keyboardType: TextInputType.number,
-                                    validator: (value) {
-                                      if (value == null || value.isEmpty) {
-                                        return 'Please enter number of chapters';
-                                      }
-                                      return null;
-                                    },
-                                    onChanged: (value) => setState(() => _chapters = int.tryParse(value) ?? 0),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            SizedBox(height: 16),
-
-                            // File Upload
-                            Text(
-                              'Upload File',
-                              style: TextStyle(
-                                color: Colors.grey[700],
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(height: 8),
-                            Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: Colors.grey[300]!,
-                                  width: 2,
-                                ),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              padding: EdgeInsets.all(32),
-                              child: Column(
-                                children: [
-                                  Icon(Icons.cloud_upload, size: 48, color: Colors.grey[400]),
-                                  SizedBox(height: 12),
-                                  Text(
-                                    'Click to upload or drag and drop',
-                                    style: TextStyle(color: Colors.grey[600]),
-                                  ),
-                                  SizedBox(height: 4),
-                                  Text(
-                                    'PDF, DOCX, PPTX (max 50MB)',
-                                    style: TextStyle(color: Colors.grey[500]),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            SizedBox(height: 24),
-
-                            // Buttons
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextButton(
-                                    onPressed: _isUploading
-                                        ? null
-                                        : () {
-                                      setState(() {
-                                        _showUploadForm = false;
-                                      });
-                                    },
-                                    style: TextButton.styleFrom(
-                                      padding: EdgeInsets.symmetric(vertical: 16),
-                                      backgroundColor: Colors.grey[100],
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      'Cancel',
-                                      style: TextStyle(color: Colors.grey[700]),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: 16),
-                                Expanded(
-                                  child: ElevatedButton(
-                                    onPressed: _isUploading ? null : _handleSubmit,
-                                    style: ElevatedButton.styleFrom(
-                                      padding: EdgeInsets.symmetric(vertical: 16),
-                                      backgroundColor: Color(0xFF2563EB),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                    ),
-                                    child: _isUploading
-                                        ? SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                        : Text(
-                                      'Upload Material',
-                                      style: TextStyle(color: Colors.white),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                  if (_showUploadForm) SizedBox(height: 24),
-
-                  // Materials List
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Text(
-                            'Uploaded Materials',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[900],
+                      GestureDetector(
+                        onTap: widget.onBack,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: Colors.white,
+                              size: 20,
                             ),
                           ),
-                          SizedBox(width: 8),
-                          StreamBuilder<int>(
-                            stream: _materialsCountStream,
-                            builder: (context, snapshot) {
-                              final count = snapshot.data ?? 0;
-                              return Container(
-                                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Color(0xFF2563EB),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  count.toString(),
-                                  style: TextStyle(color: Colors.white, fontSize: 12),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
+                        ),
                       ),
-                      SizedBox(height: 16),
-
-                      // Real-time materials list
-                      StreamBuilder<List<LearningMaterial>>(
-                        stream: _materialsStream,
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState == ConnectionState.waiting) {
-                            return Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(20),
-                                child: CircularProgressIndicator(),
-                              ),
-                            );
-                          }
-
-                          if (snapshot.hasError) {
-                            return Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(20),
-                                child: Text('Error loading materials: ${snapshot.error}'),
-                              ),
-                            );
-                          }
-
-                          final materials = snapshot.data ?? [];
-
-                          if (materials.isEmpty) {
-                            return Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(40),
-                                child: Column(
-                                  children: [
-                                    Icon(Icons.folder_open, size: 60, color: Colors.grey[400]),
-                                    SizedBox(height: 16),
-                                    Text(
-                                      'No materials uploaded yet',
-                                      style: TextStyle(color: Colors.grey[600]),
-                                    ),
-                                    SizedBox(height: 8),
-                                    Text(
-                                      'Click "Upload New Material" to add your first learning material',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(color: Colors.grey[500], fontSize: 12),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }
-
-                          return Column(
-                            children: materials.map((material) {
-                              return _buildMaterialItem(material);
-                            }).toList(),
-                          );
-                        },
+                      const SizedBox(width: 15),
+                      const Expanded(
+                        child: Text(
+                          'Upload Materials',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 22,
+                          ),
+                        ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 16),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      'Share your knowledge and help others learn',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
 
-                  SizedBox(height: 24),
 
-                  // Stats Section
-                  StreamBuilder<List<LearningMaterial>>(
-                    stream: _materialsStream,
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                        return Container(); // Hide stats if no materials
-                      }
+          // MAIN CONTENT (Scrollable)
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // UPLOAD BUTTON
+                    Material(
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        onTap: () {
+                          setState(() {
+                            _showUploadForm = !_showUploadForm;
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF2563EB).withOpacity(0.3),
+                                blurRadius: 10,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(20),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add, color: Colors.white, size: 24),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Upload New Material',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
 
-                      final materials = snapshot.data!;
-                      final totalDownloads = _calculateTotalDownloads(materials);
-                      final mostPopular = _getMostPopularCategory(materials);
-                      final thisMonthUploads = _getThisMonthUploads(materials);
+                    const SizedBox(height: 24),
 
-                      return Container(
+                    // UPLOAD FORM
+                    if (_showUploadForm)
+                      Container(
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
-                              blurRadius: 5,
-                              spreadRadius: 1,
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 10,
+                              spreadRadius: 2,
                             ),
                           ],
                         ),
-                        padding: EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        padding: const EdgeInsets.all(20),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Upload Learning Material',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.grey[900],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // Material Title
+                              TextFormField(
+                                decoration: InputDecoration(
+                                  labelText: 'Material Title',
+                                  hintText: 'e.g., Calculus Fundamentals',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: Colors.grey[200]!),
+                                  ),
+                                  filled: true,
+                                  fillColor: Colors.grey[50],
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Please enter a title';
+                                  }
+                                  return null;
+                                },
+                                onChanged: (value) => setState(() => _title = value),
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // Category Dropdown
+                              DropdownButtonFormField<String>(
+                                decoration: InputDecoration(
+                                  labelText: 'Category',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: Colors.grey[200]!),
+                                  ),
+                                  filled: true,
+                                  fillColor: Colors.grey[50],
+                                ),
+                                value: _category,
+                                items: _categories.map((category) {
+                                  return DropdownMenuItem(
+                                    value: category,
+                                    child: Text(category),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setState(() {
+                                    _category = value!;
+                                  });
+                                },
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // File Type Dropdown
+                              DropdownButtonFormField<String>(
+                                decoration: InputDecoration(
+                                  labelText: 'File Type',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: Colors.grey[200]!),
+                                  ),
+                                  filled: true,
+                                  fillColor: Colors.grey[50],
+                                ),
+                                value: _type,
+                                items: _fileTypes.map((type) {
+                                  return DropdownMenuItem(
+                                    value: type,
+                                    child: Text(type),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setState(() {
+                                    _type = value!;
+                                  });
+                                },
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // File Size and Chapters
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      decoration: InputDecoration(
+                                        labelText: 'File Size',
+                                        hintText: 'e.g., 2.4 MB',
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                          borderSide: BorderSide(color: Colors.grey[200]!),
+                                        ),
+                                        filled: true,
+                                        fillColor: Colors.grey[50],
+                                      ),
+                                      validator: (value) {
+                                        if (value == null || value.isEmpty) {
+                                          return 'Please enter file size';
+                                        }
+                                        return null;
+                                      },
+                                      onChanged: (value) => setState(() => _size = value),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: TextFormField(
+                                      decoration: InputDecoration(
+                                        labelText: 'Number of Chapters',
+                                        hintText: 'e.g., 8',
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                          borderSide: BorderSide(color: Colors.grey[200]!),
+                                        ),
+                                        filled: true,
+                                        fillColor: Colors.grey[50],
+                                      ),
+                                      keyboardType: TextInputType.number,
+                                      validator: (value) {
+                                        if (value == null || value.isEmpty) {
+                                          return 'Please enter number of chapters';
+                                        }
+                                        return null;
+                                      },
+                                      onChanged: (value) => setState(() => _chapters = int.tryParse(value) ?? 0),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // File Upload
+                              Text(
+                                'Upload File',
+                                style: TextStyle(
+                                  color: Colors.grey[700],
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: Colors.grey[300]!,
+                                    width: 2,
+                                  ),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                padding: const EdgeInsets.all(32),
+                                child: Column(
+                                  children: [
+                                    Icon(Icons.cloud_upload, size: 48, color: Colors.grey[400]),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'Click to upload or drag and drop',
+                                      style: TextStyle(color: Colors.grey[600]),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'PDF, DOCX, PPTX (max 50MB)',
+                                      style: TextStyle(color: Colors.grey[500]),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(height: 24),
+
+                              // Buttons
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextButton(
+                                      onPressed: _isUploading
+                                          ? null
+                                          : () {
+                                        setState(() {
+                                          _showUploadForm = false;
+                                        });
+                                      },
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(vertical: 16),
+                                        backgroundColor: Colors.grey[100],
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Cancel',
+                                        style: TextStyle(color: Colors.grey[700]),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: _isUploading ? null : _handleSubmit,
+                                      style: ElevatedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(vertical: 16),
+                                        backgroundColor: const Color(0xFF2563EB),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                        ),
+                                      ),
+                                      child: _isUploading
+                                          ? const SizedBox(
+                                        height: 20,
+                                        width: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                          : const Text(
+                                        'Upload Material',
+                                        style: TextStyle(color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                    if (_showUploadForm) const SizedBox(height: 24),
+
+                    // MATERIALS LIST
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
                             Text(
-                              'Upload Statistics',
+                              'Uploaded Materials',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.grey[900],
                               ),
                             ),
-                            SizedBox(height: 16),
-                            GridView.count(
-                              shrinkWrap: true,
-                              physics: NeverScrollableScrollPhysics(),
-                              crossAxisCount: 2,
-                              childAspectRatio: 2,
-                              crossAxisSpacing: 16,
-                              mainAxisSpacing: 16,
-                              children: [
-                                StreamBuilder<int>(
-                                  stream: _materialsCountStream,
-                                  builder: (context, snapshot) {
-                                    final count = snapshot.data ?? 0;
-                                    return _buildStatCard(
-                                      'Total Materials',
-                                      count.toString(),
-                                      Color(0xFFEFF6FF),
-                                      Color(0xFF2563EB),
-                                    );
-                                  },
-                                ),
-                                _buildStatCard(
-                                  'Total Downloads',
-                                  totalDownloads.toString(),
-                                  Color(0xFFF0FDF4),
-                                  Color(0xFF16A34A),
-                                ),
-                                _buildStatCard(
-                                  'Most Popular',
-                                  mostPopular,
-                                  Color(0xFFF5F3FF),
-                                  Color(0xFF8B5CF6),
-                                ),
-                                _buildStatCard(
-                                  'This Month',
-                                  '$thisMonthUploads uploads',
-                                  Color(0xFFFFF7ED),
-                                  Color(0xFFEA580C),
-                                ),
-                              ],
+                            const SizedBox(width: 8),
+                            StreamBuilder<int>(
+                              stream: _materialsCountStream,
+                              builder: (context, snapshot) {
+                                final count = snapshot.data ?? 0;
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF2563EB),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    count.toString(),
+                                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
-                      );
-                    },
-                  ),
-                ],
+                        const SizedBox(height: 16),
+
+                        // Real-time materials list
+                        StreamBuilder<List<LearningMaterial>>(
+                          stream: _materialsStream,
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState == ConnectionState.waiting) {
+                              return const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(20),
+                                  child: CircularProgressIndicator(),
+                                ),
+                              );
+                            }
+
+                            if (snapshot.hasError) {
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Text('Error loading materials: ${snapshot.error}'),
+                                ),
+                              );
+                            }
+
+                            final materials = snapshot.data ?? [];
+
+                            if (materials.isEmpty) {
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(40),
+                                  child: Column(
+                                    children: [
+                                      Icon(Icons.folder_open, size: 60, color: Colors.grey[400]),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'No materials uploaded yet',
+                                        style: TextStyle(color: Colors.grey[600]),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Click "Upload New Material" to add your first learning material',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+
+                            return Column(
+                              children: materials.map((material) {
+                                return _buildMaterialItem(material);
+                              }).toList(),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // FULL WIDTH STATS SECTION (Original Style)
+                    StreamBuilder<List<LearningMaterial>>(
+                      stream: _materialsStream,
+                      builder: (context, snapshot) {
+                        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                          return Container(); // Hide stats if no materials
+                        }
+
+                        final materials = snapshot.data!;
+                        final totalDownloads = _calculateTotalDownloads(materials);
+                        final mostPopular = _getMostPopularCategory(materials);
+                        final thisMonthUploads = _getThisMonthUploads(materials);
+
+                        return Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.05),
+                                blurRadius: 5,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Upload Statistics',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.grey[900],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              GridView.count(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                crossAxisCount: 2,
+                                childAspectRatio: 2,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 16,
+                                children: [
+                                  StreamBuilder<int>(
+                                    stream: _materialsCountStream,
+                                    builder: (context, snapshot) {
+                                      final count = snapshot.data ?? 0;
+                                      return _buildStatCard(
+                                        'Total Materials',
+                                        count.toString(),
+                                        const Color(0xFFEFF6FF),
+                                        const Color(0xFF2563EB),
+                                      );
+                                    },
+                                  ),
+                                  _buildStatCard(
+                                    'Total Downloads',
+                                    totalDownloads.toString(),
+                                    const Color(0xFFF0FDF4),
+                                    const Color(0xFF16A34A),
+                                  ),
+                                  _buildStatCard(
+                                    'Most Popular',
+                                    mostPopular,
+                                    const Color(0xFFF5F3FF),
+                                    const Color(0xFF8B5CF6),
+                                  ),
+                                  _buildStatCard(
+                                    'This Month',
+                                    '$thisMonthUploads uploads',
+                                    const Color(0xFFFFF7ED),
+                                    const Color(0xFFEA580C),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildMaterialItem(LearningMaterial material) {
     return Container(
-      margin: EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -712,7 +763,7 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
         ),
         borderRadius: BorderRadius.circular(20),
       ),
-      padding: EdgeInsets.all(20),
+      padding: const EdgeInsets.all(20),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -728,7 +779,7 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
               color: Colors.grey[600],
             ),
           ),
-          SizedBox(width: 16),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -740,12 +791,12 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
                     color: Colors.grey[900],
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   children: [
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(8),
@@ -784,7 +835,7 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
                     ),
                   ],
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Text(
@@ -813,7 +864,7 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
                 ),
                 child: Icon(Icons.download, color: Colors.grey[600]),
               ),
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
               Container(
                 width: 40,
                 height: 40,
@@ -822,7 +873,7 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: IconButton(
-                  icon: Icon(Icons.delete, color: Colors.red, size: 20),
+                  icon: const Icon(Icons.delete, color: Colors.red, size: 20),
                   onPressed: () => _handleDelete(material.id),
                 ),
               ),
@@ -860,7 +911,7 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
         ),
         borderRadius: BorderRadius.circular(16),
       ),
-      padding: EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -872,7 +923,7 @@ class _MaterialUploadPageState extends State<MaterialUploadPage> {
               fontSize: 14,
             ),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
             value,
             style: TextStyle(

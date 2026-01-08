@@ -5,7 +5,6 @@ import 'auth_service.dart';
 import 'register_screen.dart';
 import 'package:se_lab_project/HomeScreen/home_screen_student.dart';
 import '../authentication/lecturer_main.dart';
-import '../learning_materials/models.dart';
 
 class LoginScreen extends StatefulWidget {
   final Function(String, String)? onLoginSuccess;
@@ -24,13 +23,13 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   String _error = '';
   String _selectedRole = 'student';
-  String? _userId; // <-- used for saving FCM token
+  String? _userId;
 
   @override
   void initState() {
     super.initState();
-    _requestNotificationPermission(); // request notifications early
-    _setupTokenRefreshListener(); // handle future FCM token refreshes
+    _requestNotificationPermission();
+    _setupTokenRefreshListener();
   }
 
   String get _fullEmail =>
@@ -38,7 +37,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ? '${_usernameController.text.trim()}@siswa.unimas.my'
           : '${_usernameController.text.trim()}@unimas.my';
 
-  // ================= LOGIN =================
   Future<void> _login() async {
     if (_usernameController.text.trim().isEmpty || _passwordController.text.isEmpty) {
       _showErrorPopup('Please enter username and password');
@@ -58,12 +56,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
       _userId = appUser.uid;
 
-      // Save FCM token for students
       if (appUser.isStudent) {
         await _saveFcmToken(appUser.uid);
       }
 
-      // Navigate based on role
       if (appUser.isLecturer) {
         Navigator.pushReplacement(
           context,
@@ -76,7 +72,6 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
 
-      // Call optional callback
       if (widget.onLoginSuccess != null) {
         widget.onLoginSuccess!(_fullEmail, _passwordController.text.trim());
       }
@@ -92,7 +87,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // ================= SAVE FCM TOKEN =================
   Future<void> _saveFcmToken(String userId) async {
     try {
       final fcmToken = await FirebaseMessaging.instance.getToken();
@@ -107,7 +101,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // ================= REQUEST PERMISSION =================
   Future<void> _requestNotificationPermission() async {
     try {
       NotificationSettings settings = await FirebaseMessaging.instance.requestPermission(
@@ -127,7 +120,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // ================= HANDLE TOKEN REFRESH =================
   void _setupTokenRefreshListener() {
     FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
       if (_userId != null) {
@@ -139,7 +131,6 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  // ================= ERROR POPUP =================
   void _showErrorPopup(String message) {
     showDialog(
       context: context,
@@ -261,7 +252,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // ================= BUILD UI =================
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -299,7 +289,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
-              // Login form
+
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(24),
@@ -359,7 +349,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // ================= Feature box =================
+
   Widget _featureBox(String title, String iconPath, double width) {
     return Container(
       width: width,
@@ -370,7 +360,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // ================= Role selection button =================
   Widget _roleButton(String role, String iconPath) {
     final selected = _selectedRole == role;
     final displayText = role == 'student' ? 'Student' : 'Lecturer';

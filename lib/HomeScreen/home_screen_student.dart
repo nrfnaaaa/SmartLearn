@@ -37,15 +37,14 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
   bool _loadingAI = false;
   late String _fcmToken;
 
-  // User stats - initialized with default values
   int _userLevel = 1;
   int _userPoints = 0;
   int _userBadges = 0;
 
-  // Analytics data
   int _quizzesTaken = 0;
   double _overallAverage = 0.0;
   Map<String, double> _subjectPerformance = {};
+  Map<String, int> _subjectQuizCounts = {};
   List<String> _strongSubjects = [];
   List<String> _weakSubjects = [];
   bool _loadingAnalytics = false;
@@ -60,7 +59,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
 
   Future<void> _setupFCM() async {
     try {
-      // Get FCM token and store in Firestore
       String? token = await FirebaseMessaging.instance.getToken();
       if (token != null) {
         _fcmToken = token;
@@ -71,7 +69,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         debugPrint("FCM token saved for student: $token");
       }
 
-      // Handle foreground messages
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         if (message.notification != null) {
           NotificationHelper.showLocalNotification(message);
@@ -84,7 +81,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
 
   Future<void> _loadUserStats() async {
     try {
-      // Get quiz results count - EXACTLY LIKE PROFILE SERVICE
       final quizResultsSnapshot = await _firestore
           .collection('quiz_results')
           .where('userId', isEqualTo: widget.user.email)
@@ -92,7 +88,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
 
       final quizResults = quizResultsSnapshot.docs;
 
-      // Calculate statistics - IDENTICAL TO PROFILE SERVICE
       int quizzesCompleted = quizResults.length;
       double totalPercentage = 0.0;
       double averageScore = 0.0;
@@ -103,7 +98,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
 
       for (var doc in quizResults) {
         final data = doc.data();
-        // Use percentage field like profile service
         final percentage = (data['percentage'] ?? 0).toDouble();
         final subject = data['subject']?.toString() ?? 'Unknown';
 
@@ -115,23 +109,16 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         }
         subjectScores[subject]!.add(percentage);
 
-        // Check for perfect scores
         if (percentage == 100) {
           perfectScores++;
           hasPerfectScore = true;
         }
       }
 
-      // Calculate average percentage - SAME AS PROFILE SERVICE
       averageScore = quizzesCompleted > 0 ? totalPercentage / quizzesCompleted : 0.0;
-
-      // Calculate points - SAME FORMULA AS PROFILE SERVICE
       int totalPoints = (averageScore * 2).round() + (quizzesCompleted * 10);
-
-      // Calculate user level - SAME FORMULA AS PROFILE SERVICE
       int userLevel = (totalPoints / 100).floor() + 1;
 
-      // Calculate subjects mastered - SAME AS PROFILE SERVICE
       int subjectsMastered = 0;
       for (var entry in subjectScores.entries) {
         final scores = entry.value;
@@ -143,41 +130,22 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         }
       }
 
-      // Calculate badges count - EXACTLY LIKE PROFILE SERVICE (8 badges)
       int badgesEarned = 0;
-
-      // 1. First Step
       if (quizzesCompleted >= 1) badgesEarned++;
-
-      // 2. Quiz Master
       if (quizzesCompleted >= 10) badgesEarned++;
-
-      // 3. Expert
       if (quizzesCompleted >= 25) badgesEarned++;
-
-      // 4. Perfect Score
       if (hasPerfectScore) badgesEarned++;
-
-      // 5. Subject Master
       if (subjectsMastered >= 3) badgesEarned++;
-
-      // 6. High Scorer
       if (averageScore >= 90) badgesEarned++;
-
-      // 7. Consistent
       if (quizzesCompleted >= 5) badgesEarned++;
-
-      // 8. Beginner
       if (userLevel >= 5) badgesEarned++;
 
-      // Update state with calculated values
       setState(() {
         _userLevel = userLevel;
         _userPoints = totalPoints;
         _userBadges = badgesEarned;
       });
 
-      // Also update Firestore to keep data consistent
       await _firestore.collection('users').doc(widget.user.email).update({
         'userLevel': userLevel,
         'level': userLevel,
@@ -189,18 +157,8 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         'hasPerfectScore': hasPerfectScore,
       });
 
-      debugPrint('Home Screen Stats Calculated:');
-      debugPrint('  Level: $userLevel');
-      debugPrint('  Points: $totalPoints');
-      debugPrint('  Badges: $badgesEarned/8');
-      debugPrint('  Quizzes: $quizzesCompleted');
-      debugPrint('  Avg Score: ${averageScore.round()}%');
-      debugPrint('  Subjects Mastered: $subjectsMastered');
-
     } catch (e) {
       debugPrint('Error loading user stats: $e');
-
-      // Fallback to stored values if calculation fails
       try {
         final doc = await _firestore.collection('users').doc(widget.user.email).get();
         if (doc.exists) {
@@ -210,7 +168,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
             _userPoints = data['totalPoints'] ?? 0;
             _userBadges = (data['badgesEarned'] as int?) ?? 0;
           });
-          debugPrint('Using stored values: Level=$_userLevel, Points=$_userPoints, Badges=$_userBadges');
         }
       } catch (fallbackError) {
         debugPrint('Fallback error: $fallbackError');
@@ -221,7 +178,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
   Future<void> _loadAnalyticsData() async {
     setState(() => _loadingAnalytics = true);
     try {
-      // Fetch quiz results - using the SAME query as your analytics service
       final snapshot = await _firestore
           .collection('quiz_results')
           .where('userId', isEqualTo: widget.user.email)
@@ -233,6 +189,7 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
           _quizzesTaken = 0;
           _overallAverage = 0.0;
           _subjectPerformance = {};
+          _subjectQuizCounts = {};
           _strongSubjects = [];
           _weakSubjects = [];
           _loadingAnalytics = false;
@@ -240,9 +197,9 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         return;
       }
 
-      // Process analytics data - SIMILAR TO ANALYTICS SERVICE
       List<Map<String, dynamic>> attempts = [];
       Map<String, List<double>> subjectScores = {};
+      Map<String, int> subjectQuizCounts = {};
 
       for (var doc in snapshot.docs) {
         final data = doc.data();
@@ -258,14 +215,14 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
           'percentage': percentage,
         });
 
-        // Track subject performance
         if (!subjectScores.containsKey(topic)) {
           subjectScores[topic] = [];
+          subjectQuizCounts[topic] = 0;
         }
         subjectScores[topic]!.add(percentage);
+        subjectQuizCounts[topic] = (subjectQuizCounts[topic] ?? 0) + 1;
       }
 
-      // Calculate overall statistics
       final totalQuizzes = attempts.length;
       double totalPercentage = 0.0;
       for (var attempt in attempts) {
@@ -273,14 +230,12 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
       }
       final avgScore = totalQuizzes > 0 ? totalPercentage / totalQuizzes : 0.0;
 
-      // Calculate subject performance (average per topic)
       Map<String, double> topicPerformance = {};
       for (var entry in subjectScores.entries) {
         final avg = entry.value.reduce((a, b) => a + b) / entry.value.length;
         topicPerformance[entry.key] = double.parse(avg.toStringAsFixed(1));
       }
 
-      // Identify strong and weak topics (top 2 and bottom 2)
       List<MapEntry<String, double>> sortedTopics = topicPerformance.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
 
@@ -293,17 +248,11 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         _quizzesTaken = totalQuizzes;
         _overallAverage = double.parse(avgScore.toStringAsFixed(1));
         _subjectPerformance = topicPerformance;
+        _subjectQuizCounts = subjectQuizCounts;
         _strongSubjects = strongTopics;
         _weakSubjects = weakTopics;
         _loadingAnalytics = false;
       });
-
-      debugPrint('Analytics Data Loaded:');
-      debugPrint('  Quizzes Taken: $_quizzesTaken');
-      debugPrint('  Overall Average: $_overallAverage%');
-      debugPrint('  Subjects: ${_subjectPerformance.keys.toList()}');
-      debugPrint('  Strong Subjects: $_strongSubjects');
-      debugPrint('  Weak Subjects: $_weakSubjects');
 
     } catch (e) {
       debugPrint('Error loading analytics: $e');
@@ -311,31 +260,28 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     }
   }
 
-  // Getters
   String get username => widget.user.fullName;
   String get userEmail => widget.user.email;
   String get userId => widget.user.email.split('@').first;
 
-  // ================= NAVIGATION METHODS =================
   void _onBottomNavTapped(int index) {
     setState(() {
       _currentIndex = index;
     });
 
-    if (index == 1) { // Quiz
+    if (index == 1) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => StartQuizScreen(userId: userEmail),
         ),
       ).then((_) {
-        // Reload data when returning from quiz
         _loadUserStats();
         _loadAnalyticsData();
       });
-    } else if (index == 2) { // Analytics
+    } else if (index == 2) {
       _navigateToAnalytics();
-    } else if (index == 3) { // Profile
+    } else if (index == 3) {
       _navigateToProfile();
     }
   }
@@ -349,7 +295,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         ),
       ),
     ).then((_) {
-      // Reload stats when returning from profile
       _loadUserStats();
       _loadAnalyticsData();
     });
@@ -376,7 +321,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  /// 🔹 AI Recommendation → Explanation First
   Future<void> _startAIFlow() async {
     setState(() => _loadingAI = true);
 
@@ -407,9 +351,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     }
   }
 
-  // ================= MATERIALS & PERFORMANCE STREAMS =================
-
-  // Stream to get popular materials
   Stream<List<LearningMaterial>> get _popularMaterialsStream {
     return _firestore
         .collection('learning_materials')
@@ -421,64 +362,150 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
         .toList());
   }
 
-  // Stream to get materials count
-  Stream<int> get _materialsCountStream {
-    return _firestore
-        .collection('learning_materials')
-        .snapshots()
-        .map((snapshot) => snapshot.docs.length);
-  }
-
-  // ================= HEADER =================
   Widget _buildHeaderSection() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF4F6CFF), Color(0xFF9C4DFF)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(30),
+          bottomRight: Radius.circular(30),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(25),
+            blurRadius: 10,
+            spreadRadius: 2,
+          ),
+        ],
+      ),
+      padding: EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: MediaQuery.of(context).padding.top + 16,
+        bottom: 24,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // LEFT SIDE (existing)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Welcome back,',
-                style: TextStyle(fontSize: 18, color: Colors.white70),
-              ),
-              Text(
-                username,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Welcome back,',
+                      style: TextStyle(
+                        color: Colors.white.withAlpha(255),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      username,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                    Text(
+                      widget.user.department ?? 'Student',
+                      style: TextStyle(
+                        color: Colors.white.withAlpha(230),
+                        fontSize: 14,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                widget.user.department ?? 'Student',
-                style: const TextStyle(fontSize: 14, color: Colors.white70),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.notifications, color: Colors.white),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => StudentNotificationScreen(studentId: widget.user.uid),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: () => _navigateToProfile(),
+                    child: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.transparent,
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.3),
+                          width: 2,
+                        ),
+                      ),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/images/brainybytes.png',
+                          fit: BoxFit.cover,
+                          width: 46,
+                          height: 46,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white.withAlpha(51),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.person, color: Colors.white, size: 24),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-
-          // RIGHT SIDE (NEW)
+          const SizedBox(height: 20),
           Row(
             children: [
-              IconButton(
-                icon: const Icon(Icons.notifications, color: Colors.white),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => StudentNotificationScreen(studentId: widget.user.uid),
-                    ),
-                  );
-                },
+              Expanded(
+                child: _buildStatCard(
+                  icon: Icons.bolt,
+                  label: 'Level',
+                  value: '$_userLevel',
+                ),
               ),
               const SizedBox(width: 8),
-              ClipOval(
-                child: Image.asset(
-                  'assets/images/brainybytes.png',
-                  width: 40,
-                  height: 40,
+              Expanded(
+                child: _buildStatCard(
+                  icon: Icons.emoji_events,
+                  label: 'Points',
+                  value: '$_userPoints',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildStatCard(
+                  icon: Icons.workspace_premium,
+                  label: 'Badges',
+                  value: '$_userBadges/8',
                 ),
               ),
             ],
@@ -488,383 +515,496 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  // ================= STAT CARDS =================
   Widget _buildStatCard({
     required IconData icon,
     required String label,
     required String value,
-    required Color color,
   }) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        margin: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white24),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 8),
-            Text(label,
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withAlpha(51),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 16),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: Colors.white.withAlpha(229),
+                fontSize: 10,
+                height: 1.0,
               ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
             ),
-          ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              height: 1.0,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required LinearGradient gradient,
+    required VoidCallback? onTap,
+  }) {
+    return Material(
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: gradient,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(76),
+                blurRadius: 10,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(51),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: Colors.white, size: 20),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: Colors.white.withAlpha(204),
+                      fontSize: 12,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // ================= QUICK ACTIONS =================
-  // ================= QUICK ACTIONS =================
   Widget _buildQuickActionsSection() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Quick Actions',
             style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.white),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _ActionCard(
-                  title: 'Start Quiz',
-                  subtitle: 'Test your knowledge',
-                  icon: Icons.quiz,
-                  color: const Color(0xFF4F6CFF),
-                  borderColor: Colors.white,
-                  borderWidth: 1.5,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => StartQuizScreen(userId: userEmail),
-                      ),
-                    ).then((_) {
-                      // Reload data when returning from quiz
-                      _loadUserStats();
-                      _loadAnalyticsData();
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _ActionCard(
-                  title: 'AI Recommendations',
-                  subtitle: 'Personalized topics',
-                  icon: Icons.auto_awesome,
-                  color: const Color(0xFFB14DFF),
-                  borderColor: Colors.white,
-                  borderWidth: 1.5,
-                  onTap: _loadingAI ? null : _startAIFlow,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _ActionCard(
-                  title: 'Analytics',
-                  subtitle: 'View performance',
-                  icon: Icons.bar_chart,
-                  color: Colors.pink,
-                  borderColor: Colors.white,
-                  borderWidth: 1.5,
-                  onTap: _navigateToAnalytics,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _ActionCard(
-                  title: 'Materials',
-                  subtitle: 'Study resources',
-                  icon: Icons.menu_book,
-                  color: Colors.amber,
-                  borderColor: Colors.white,
-                  borderWidth: 1.5,
-                  onTap: _navigateToLearningMaterials,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ================= PERFORMANCE OVERVIEW (DYNAMIC) =================
-  Widget _buildPerformanceOverview() {
-    return _buildWhiteCard(
-      title: 'Performance Overview',
-      child: Column(
-        children: [
-          // Stats Row
-          if (_loadingAnalytics)
-            Row(
-              children: [
-                Expanded(child: _buildLoadingStat()),
-                const SizedBox(width: 12),
-                Expanded(child: _buildLoadingStat()),
-                const SizedBox(width: 12),
-                Expanded(child: _buildLoadingStat()),
-              ],
-            )
-          else
-            Row(
-              children: [
-                // Overall Average Score
-                _buildPerformanceStat(
-                  title: 'Overall Average',
-                  value: '${_overallAverage.round()}%',
-                  bg: const Color(0xFFE9FFF1),
-                  color: _overallAverage >= 70
-                      ? Colors.green
-                      : _overallAverage >= 50
-                      ? Colors.orange
-                      : Colors.red,
-                ),
-                const SizedBox(width: 12),
-                // Quizzes Taken
-                _buildPerformanceStat(
-                  title: 'Quizzes Taken',
-                  value: '$_quizzesTaken',
-                  bg: const Color(0xFFEAF3FF),
-                  color: _quizzesTaken >= 5
-                      ? Colors.blue
-                      : _quizzesTaken >= 2
-                      ? Colors.blue.shade600
-                      : Colors.blue.shade400,
-                ),
-                const SizedBox(width: 12),
-                // Best Subject
-                _buildPerformanceStat(
-                  title: 'Strong Subject',
-                  value: _strongSubjects.isNotEmpty ? _strongSubjects.first : 'None',
-                  bg: const Color(0xFFFFF2E0),
-                  color: Colors.orange,
-                ),
-              ],
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[900],
             ),
-
+          ),
           const SizedBox(height: 16),
-
-          // Subject-wise Performance
-          if (_loadingAnalytics)
-            Column(
-              children: [
-                _buildLoadingSubjectRow(),
-                const SizedBox(height: 8),
-                _buildLoadingSubjectRow(),
-                const SizedBox(height: 8),
-                _buildLoadingSubjectRow(),
-              ],
-            )
-          else if (_subjectPerformance.isEmpty)
-            Column(
-              children: [
-                Icon(Icons.quiz_outlined, size: 60, color: Colors.grey[400]),
-                const SizedBox(height: 12),
-                const Text(
-                  'No quiz attempts yet',
-                  style: TextStyle(color: Colors.grey),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2,
+            childAspectRatio: 1.2,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            children: [
+              _buildActionCard(
+                icon: Icons.quiz,
+                title: 'Start Quiz',
+                subtitle: 'Test your knowledge',
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF4F6CFF), Color(0xFF3B57E6)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Start your first quiz to see performance data',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                  textAlign: TextAlign.center,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StartQuizScreen(userId: userEmail),
+                    ),
+                  ).then((_) {
+                    _loadUserStats();
+                    _loadAnalyticsData();
+                  });
+                },
+              ),
+              _buildActionCard(
+                icon: Icons.auto_awesome,
+                title: 'AI Recommendations',
+                subtitle: 'Personalized topics',
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF9C4DFF), Color(0xFF7C3AED)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-              ],
-            )
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Subject-wise Performance',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
-                  ),
+                onTap: _loadingAI ? null : _startAIFlow,
+              ),
+              _buildActionCard(
+                icon: Icons.bar_chart,
+                title: 'Analytics',
+                subtitle: 'View performance',
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFEC4899), Color(0xFFD02878)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(height: 12),
-                ..._subjectPerformance.entries.map((entry) => _buildSubjectRow(
-                  subject: entry.key,
-                  percentage: entry.value,
-                  quizCount: _getQuizCountForSubject(entry.key),
-                )),
-
-                // Strong & Weak Subjects Summary
-                if (_strongSubjects.isNotEmpty || _weakSubjects.isNotEmpty)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 20),
-                      const Text(
-                        'Subject Insights',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          if (_strongSubjects.isNotEmpty)
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.green[50],
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Colors.green[100]!),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(Icons.arrow_upward, size: 16, color: Colors.green[700]),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'Strong Areas',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.green[700],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    ..._strongSubjects.take(2).map((subject) => Text(
-                                      '• $subject',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.green[700],
-                                      ),
-                                    )),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          if (_strongSubjects.isNotEmpty && _weakSubjects.isNotEmpty)
-                            const SizedBox(width: 12),
-                          if (_weakSubjects.isNotEmpty)
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.orange[50],
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Colors.orange[100]!),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(Icons.arrow_downward, size: 16, color: Colors.orange[700]),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'Needs Practice',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.orange[700],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    ..._weakSubjects.take(2).map((subject) => Text(
-                                      '• $subject',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.orange[700],
-                                      ),
-                                    )),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-              ],
-            ),
+                onTap: _navigateToAnalytics,
+              ),
+              _buildActionCard(
+                icon: Icons.menu_book,
+                title: 'Materials',
+                subtitle: 'Study resources',
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                onTap: _navigateToLearningMaterials,
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  // Helper method to get quiz count for a subject
-  int _getQuizCountForSubject(String subject) {
-    // This would be more accurate if we stored this count
-    // For now, estimate based on subject performance entries
-    return _subjectPerformance.containsKey(subject) ? 2 : 0; // Default estimate
+  Widget _buildPerformanceOverview() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(13),
+            blurRadius: 5,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Performance Overview',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[900],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Column(
+            children: [
+              if (_loadingAnalytics)
+                Row(
+                  children: [
+                    Expanded(child: _buildLoadingStat()),
+                    const SizedBox(width: 8),
+                    Expanded(child: _buildLoadingStat()),
+                    const SizedBox(width: 8),
+                    Expanded(child: _buildLoadingStat()),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildPerformanceStat(
+                        title: 'Overall Average',
+                        value: '${_overallAverage.round()}%',
+                        bgColor: const Color(0xFFE6F4EA),
+                        valueColor: const Color(0xFF16A34A),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildPerformanceStat(
+                        title: 'Quizzes Taken',
+                        value: '$_quizzesTaken',
+                        bgColor: const Color(0xFFE6F0FA),
+                        valueColor: const Color(0xFF3B82F6),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildPerformanceStat(
+                        title: 'Strong Subject',
+                        value: _strongSubjects.isNotEmpty
+                            ? (_strongSubjects.first.length > 8
+                            ? '${_strongSubjects.first.substring(0, 8)}...'
+                            : _strongSubjects.first)
+                            : 'None',
+                        bgColor: const Color(0xFFF0E6FA),
+                        valueColor: const Color(0xFF8B5CF6),
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 20),
+              if (_loadingAnalytics)
+                Column(
+                  children: [
+                    _buildLoadingSubjectRow(),
+                    const SizedBox(height: 8),
+                    _buildLoadingSubjectRow(),
+                  ],
+                )
+              else if (_subjectPerformance.isEmpty)
+                Column(
+                  children: [
+                    Icon(Icons.quiz_outlined, size: 60, color: Colors.grey[400]),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'No quiz attempts yet',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Start your first quiz to see performance data',
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Subject-wise Performance',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ..._subjectPerformance.entries.map((entry) => _buildSubjectRow(
+                      subject: entry.key,
+                      percentage: entry.value,
+                      quizCount: _getQuizCountForSubject(entry.key),
+                    )).toList(),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        if (_strongSubjects.isNotEmpty)
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.green[50],
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.green[100]!),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(Icons.arrow_upward, size: 16, color: Colors.green[700]),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Strong Areas',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.green[700],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ..._strongSubjects.take(2).map((subject) => Text(
+                                    '• $subject',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.green[700],
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: 1,
+                                  )).toList(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (_strongSubjects.isNotEmpty && _weakSubjects.isNotEmpty)
+                          const SizedBox(width: 12),
+                        if (_weakSubjects.isNotEmpty)
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.orange[50],
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.orange[100]!),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(Icons.arrow_downward, size: 16, color: Colors.orange[700]),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Needs Practice',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.orange[700],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ..._weakSubjects.take(2).map((subject) => Text(
+                                    '• $subject',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.orange[700],
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: 1,
+                                  )).toList(),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
-  // ================= PERFORMANCE STAT CARD =================
+  int _getQuizCountForSubject(String subject) {
+    return _subjectQuizCounts[subject] ?? 0;
+  }
+
   Widget _buildPerformanceStat({
     required String title,
     required String value,
-    required Color bg,
-    required Color color,
+    required Color bgColor,
+    required Color valueColor,
   }) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration:
-        BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        constraints: const BoxConstraints(
+          minHeight: 90,
+        ),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        padding: const EdgeInsets.all(12),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title, style: const TextStyle(color: Colors.black54)),
-            const SizedBox(height: 8),
-            Text(value,
+            Container(
+              constraints: const BoxConstraints(
+                minHeight: 40,
+              ),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+                  color: Colors.grey[700],
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: valueColor,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  // ================= LOADING PLACEHOLDERS =================
   Widget _buildLoadingStat() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      constraints: const BoxConstraints(
+        minHeight: 90,
+      ),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.grey[100],
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 60,
-            height: 12,
+            width: double.infinity,
+            height: 14,
             color: Colors.grey[300],
             margin: const EdgeInsets.only(bottom: 8),
           ),
@@ -926,7 +1066,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  // ================= SUBJECT ROW =================
   Widget _buildSubjectRow({
     required String subject,
     required double percentage,
@@ -957,11 +1096,15 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                         shape: BoxShape.circle,
                       ),
                     ),
-                    Text(
-                      subject,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
+                    Flexible(
+                      child: Text(
+                        subject,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                     ),
                   ],
@@ -1031,60 +1174,96 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     return colors[subject] ?? Colors.grey;
   }
 
-  // ================= LEARNING MATERIALS =================
   Widget _buildLearningMaterials() {
-    return _buildWhiteCard(
-      title: 'Learning Materials',
-      trailing: 'View All',
-      onTrailingTap: _navigateToLearningMaterials,
-      child: StreamBuilder<List<LearningMaterial>>(
-        stream: _popularMaterialsStream,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError) {
-            return const Text('Error loading materials');
-          }
-
-          final materials = snapshot.data ?? [];
-
-          if (materials.isEmpty) {
-            return Column(
-              children: [
-                Icon(Icons.folder_open, size: 60, color: Colors.grey[400]),
-                const SizedBox(height: 12),
-                Text('No learning materials available yet',
-                    style: TextStyle(color: Colors.grey[600])),
-              ],
-            );
-          }
-
-          // Show top 2 popular materials
-          final topMaterials = materials.take(2).toList();
-
-          return Column(
+    return Container(
+      margin: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(13),
+            blurRadius: 5,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (topMaterials.length >= 1)
-                _buildMaterialTile(
-                  material: topMaterials[0],
-                  onTap: _navigateToLearningMaterials,
+              Text(
+                'Learning Materials',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey[900],
                 ),
-              if (topMaterials.length >= 2) const SizedBox(height: 12),
-              if (topMaterials.length >= 2)
-                _buildMaterialTile(
-                  material: topMaterials[1],
-                  onTap: _navigateToLearningMaterials,
+              ),
+              GestureDetector(
+                onTap: _navigateToLearningMaterials,
+                child: Text(
+                  'View All',
+                  style: const TextStyle(
+                    color: Color(0xFF4F6CFF),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+              ),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 16),
+          StreamBuilder<List<LearningMaterial>>(
+            stream: _popularMaterialsStream,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (snapshot.hasError) {
+                return const Text('Error loading materials');
+              }
+
+              final materials = snapshot.data ?? [];
+
+              if (materials.isEmpty) {
+                return Column(
+                  children: [
+                    Icon(Icons.folder_open, size: 60, color: Colors.grey[400]),
+                    const SizedBox(height: 12),
+                    Text('No learning materials available yet',
+                        style: TextStyle(color: Colors.grey[600])),
+                  ],
+                );
+              }
+
+              final topMaterials = materials.take(2).toList();
+
+              return Column(
+                children: [
+                  if (topMaterials.length >= 1)
+                    _buildMaterialTile(
+                      material: topMaterials[0],
+                      onTap: _navigateToLearningMaterials,
+                    ),
+                  if (topMaterials.length >= 2) const SizedBox(height: 12),
+                  if (topMaterials.length >= 2)
+                    _buildMaterialTile(
+                      material: topMaterials[1],
+                      onTap: _navigateToLearningMaterials,
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
 
-  // ================= INDIVIDUAL MATERIAL TILE =================
   Widget _buildMaterialTile({
     required LearningMaterial material,
     required VoidCallback onTap,
@@ -1129,42 +1308,52 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(material.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1),
                   const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(4),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            material.category,
+                            style: TextStyle(fontSize: 10, color: Colors.grey[700]),
+                          ),
                         ),
-                        child: Text(
-                          material.category,
-                          style: TextStyle(fontSize: 10, color: Colors.grey[700]),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text('${material.chapters} chapters',
-                          style: const TextStyle(color: Colors.black54)),
-                      const SizedBox(width: 8),
-                      Text(material.size,
-                          style: const TextStyle(color: Colors.black54)),
-                    ],
+                        const SizedBox(width: 8),
+                        Text('${material.chapters} chapters',
+                            style: const TextStyle(color: Colors.black54)),
+                        const SizedBox(width: 8),
+                        Text(material.size,
+                            style: const TextStyle(color: Colors.black54)),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Icons.download, size: 12, color: Colors.grey[600]),
-                      const SizedBox(width: 4),
-                      Text('${material.downloads} downloads',
-                          style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-                      const SizedBox(width: 12),
-                      Icon(Icons.person, size: 12, color: Colors.grey[600]),
-                      const SizedBox(width: 4),
-                      Text(material.uploadedBy,
-                          style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-                    ],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Icon(Icons.download, size: 12, color: Colors.grey[600]),
+                        const SizedBox(width: 4),
+                        Text('${material.downloads} downloads',
+                            style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+                        const SizedBox(width: 12),
+                        Icon(Icons.person, size: 12, color: Colors.grey[600]),
+                        const SizedBox(width: 4),
+                        Text(material.uploadedBy,
+                            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1175,7 +1364,6 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     );
   }
 
-  // ================= FILE TYPE ICON HELPER =================
   IconData _getFileTypeIcon(String type) {
     switch (type.toUpperCase()) {
       case 'PDF':
@@ -1193,102 +1381,22 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
     }
   }
 
-  // ================= MATERIALS COUNT BADGE =================
-  Widget _buildMaterialsCountBadge() {
-    return StreamBuilder<int>(
-      stream: _materialsCountStream,
-      builder: (context, snapshot) {
-        final count = snapshot.data ?? 0;
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white24),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.menu_book, size: 14, color: Colors.purple),
-              const SizedBox(width: 4),
-              Text(
-                '$count materials',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.purple,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ================= WHITE CARD WRAPPER =================
-  Widget _buildWhiteCard({
-    required String title,
-    required Widget child,
-    String? trailing,
-    VoidCallback? onTrailingTap,
-  }) {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
-              if (trailing != null)
-                GestureDetector(
-                  onTap: onTrailingTap,
-                  child: Text(trailing,
-                      style: const TextStyle(color: Colors.blue)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          child,
-        ],
-      ),
-    );
-  }
-
-  // ================= REFRESH DATA =================
   Future<void> _refreshData() async {
     await _loadUserStats();
     await _loadAnalyticsData();
-    // Add a small delay to ensure UI updates
     await Future.delayed(const Duration(milliseconds: 300));
   }
 
-  // ================= MAIN BUILD =================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Bottom Navigation Bar
+      backgroundColor: Colors.white,
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: _onBottomNavTapped,
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFF4B3BFF),
+        selectedItemColor: const Color(0xFF4F6CFF),
+        backgroundColor: Colors.white,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(icon: Icon(Icons.quiz), label: 'Quiz'),
@@ -1296,161 +1404,30 @@ class _HomeScreenStudentState extends State<HomeScreenStudent> {
           BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refreshData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header with gradient curved box
+                _buildHeaderSection(),
 
-      // Main body
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF4F6CFF), Color(0xFF9C4DFF)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: _refreshData,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header with user info
-                  _buildHeaderSection(),
+                // Quick Actions Section
+                _buildQuickActionsSection(),
 
-                  // Materials count badge
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _buildMaterialsCountBadge(),
-                  ),
+                // Performance Overview
+                _buildPerformanceOverview(),
 
-                  const SizedBox(height: 16),
+                // Learning Materials
+                _buildLearningMaterials(),
 
-                  // Stats Cards (Level, Points, Badges) - Now dynamic and consistent
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        _buildStatCard(
-                          icon: Icons.bolt,
-                          label: 'Level',
-                          value: '$_userLevel',
-                          color: Colors.yellowAccent,
-                        ),
-                        _buildStatCard(
-                          icon: Icons.emoji_events,
-                          label: 'Points',
-                          value: '$_userPoints',
-                          color: Colors.orangeAccent,
-                        ),
-                        _buildStatCard(
-                          icon: Icons.workspace_premium,
-                          label: 'Badges',
-                          value: '$_userBadges/8',
-                          color: Colors.cyanAccent,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Quick Actions Section
-                  _buildQuickActionsSection(),
-
-                  const SizedBox(height: 24),
-
-                  // Performance Overview (dynamic) - Now using real analytics data
-                  _buildPerformanceOverview(),
-
-                  // Learning Materials Section
-                  _buildLearningMaterials(),
-
-                  const SizedBox(height: 32),
-                ],
-              ),
+                const SizedBox(height: 32),
+              ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// ================= ACTION CARD COMPONENT =================
-class _ActionCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color color;
-  final Color borderColor;
-  final double borderWidth;
-  final VoidCallback? onTap;
-
-  const _ActionCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.color,
-    this.borderColor = Colors.transparent,
-    this.borderWidth = 0,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: borderColor,
-            width: borderWidth,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.3),
-                  width: 1,
-                ),
-              ),
-              child: Icon(icon, color: Colors.white, size: 24),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.9),
-                fontSize: 12,
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -1,6 +1,5 @@
-// question_bank_screen.dart
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Add this import for Clipboard
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:se_lab_project/learning_materials/models.dart';
 import 'package:se_lab_project/ai-quiz/quiz_question_model.dart';
@@ -25,10 +24,9 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
   bool _isLoading = true;
   String _selectedSubject = 'All';
   String _selectedDifficulty = 'All';
-  List<String> _subjects = ['All']; // Initialize with 'All'
+  List<String> _subjects = ['All'];
   final TextEditingController _searchController = TextEditingController();
 
-  // Fixed list of 5 subjects
   final List<String> _availableSubjects = [
     'Physics',
     'Computer Science',
@@ -92,19 +90,16 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
         }
       }
 
-      // Ensure we have unique values only
       final subjectsList = uniqueSubjects.toList();
 
       setState(() {
         _subjects = subjectsList;
-        // Ensure _selectedSubject is valid
         if (!_subjects.contains(_selectedSubject)) {
           _selectedSubject = 'All';
         }
       });
     } catch (e) {
       print('Error loading subjects: $e');
-      // Ensure we always have at least 'All'
       setState(() {
         _subjects = ['All'];
         _selectedSubject = 'All';
@@ -185,163 +180,351 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: widget.onBack,
-        ),
-        title: const Text('Question Bank'),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-      ),
+      backgroundColor: const Color(0xFFF7F3FF),
       body: Column(
         children: [
-          // Filters and Search Section
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: Colors.grey[50],
-            child: Column(
-              children: [
-                // Search Bar
-                TextField(
-                  controller: _searchController,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Search questions...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                      horizontal: 16,
-                    ),
-                  ),
+          // HEADER
+          // HEADER (FIXED)
+          SafeArea(
+            bottom: false, // protect top only
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF4F6CFF), Color(0xFF9C4DFF)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(height: 12),
-                // Filters Row
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _selectedSubject,
-                            isExpanded: true,
-                            items: _buildSubjectDropdownItems(),
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() {
-                                  _selectedSubject = value;
-                                });
-                              }
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _selectedDifficulty,
-                            isExpanded: true,
-                            items: _buildDifficultyDropdownItems(),
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() {
-                                  _selectedDifficulty = value;
-                                });
-                              }
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(32),
                 ),
-              ],
-            ),
-          ),
-
-          // Questions Count
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${_filteredQuestions.length} Questions',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _showAddEditQuestionDialog(),
-                  icon: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF7C3AED),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.all(8),
-                    child: const Icon(Icons.add, color: Colors.white),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Questions List
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredQuestions.isEmpty
-                ? const Center(
+              ),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.quiz, size: 64, color: Colors.grey),
-                  SizedBox(height: 16),
-                  Text(
-                    'No questions found',
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: Colors.grey,
-                    ),
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: widget.onBack,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 15),
+                      const Expanded(
+                        child: Text(
+                          'Question Bank',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 22,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Tap + to add your first question',
-                    style: TextStyle(color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      'Manage and organize your quiz questions',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            )
-                : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 16),
-              itemCount: _filteredQuestions.length,
-              itemBuilder: (context, index) {
-                final question = _filteredQuestions[index];
-                return _buildQuestionCard(question);
-              },
+            ),
+          ),
+
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 10,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.grey[50],
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.05),
+                                blurRadius: 5,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              hintText: 'Search questions...',
+                              prefixIcon: Container(
+                                margin: const EdgeInsets.only(left: 4),
+                                child: Icon(Icons.search_rounded,
+                                    color: Colors.grey[600], size: 22),
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 14,
+                                horizontal: 16,
+                              ),
+                              suffixIcon: _searchController.text.isNotEmpty
+                                  ? IconButton(
+                                icon: Icon(Icons.clear_rounded,
+                                    color: Colors.grey[600]),
+                                onPressed: () {
+                                  setState(() {
+                                    _searchController.clear();
+                                  });
+                                },
+                              )
+                                  : null,
+                            ),
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey[50],
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.grey[300]!,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: _selectedSubject,
+                                    isExpanded: true,
+                                    items: _buildSubjectDropdownItems(),
+                                    onChanged: (value) {
+                                      if (value != null) {
+                                        setState(() {
+                                          _selectedSubject = value;
+                                        });
+                                      }
+                                    },
+                                    style: TextStyle(
+                                      color: Colors.grey[800],
+                                      fontSize: 14,
+                                    ),
+                                    icon: Icon(Icons.arrow_drop_down,
+                                        color: Colors.grey[600]),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey[50],
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.grey[300]!,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: _selectedDifficulty,
+                                    isExpanded: true,
+                                    items: _buildDifficultyDropdownItems(),
+                                    onChanged: (value) {
+                                      if (value != null) {
+                                        setState(() {
+                                          _selectedDifficulty = value;
+                                        });
+                                      }
+                                    },
+                                    style: TextStyle(
+                                      color: Colors.grey[800],
+                                      fontSize: 14,
+                                    ),
+                                    icon: Icon(Icons.arrow_drop_down,
+                                        color: Colors.grey[600]),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 5,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${_filteredQuestions.length} Questions',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey[900],
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Filtered by ${_selectedSubject != 'All' ? _selectedSubject : 'All Subjects'} • ${_selectedDifficulty != 'All' ? _selectedDifficulty : 'All Difficulties'}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                          ],
+                        ),
+                        GestureDetector(
+                          onTap: () => _showAddEditQuestionDialog(),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF2563EB).withOpacity(0.3),
+                                  blurRadius: 8,
+                                  spreadRadius: 1,
+                                ),
+                              ],
+                            ),
+                            padding: const EdgeInsets.all(12),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.add, color: Colors.white, size: 20),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Add Question',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  Expanded(
+                    child: _isLoading
+                        ? const Center(child: CircularProgressIndicator())
+                        : _filteredQuestions.isEmpty
+                        ? Center(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.05),
+                              blurRadius: 5,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(40),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.quiz, size: 64, color: Colors.grey[400]),
+                            const SizedBox(height: 16),
+                            Text(
+                              _searchController.text.isNotEmpty
+                                  ? 'No questions found for "${_searchController.text}"'
+                                  : 'No questions found',
+                              style: TextStyle(
+                                fontSize: 18,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _searchController.text.isNotEmpty
+                                  ? 'Try a different search term'
+                                  : 'Tap "Add Question" to create your first question',
+                              style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                        : ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      itemCount: _filteredQuestions.length,
+                      itemBuilder: (context, index) {
+                        final question = _filteredQuestions[index];
+                        return _buildQuestionCard(question);
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -350,22 +533,18 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
   }
 
   List<DropdownMenuItem<String>> _buildSubjectDropdownItems() {
-    // Combine unique subjects from database with our fixed list
     Set<String> allSubjects = {'All'};
 
-    // Add subjects from database
     for (final subject in _subjects) {
       if (subject != 'All' && subject.isNotEmpty) {
         allSubjects.add(subject);
       }
     }
 
-    // Add our fixed subjects
     for (final subject in _availableSubjects) {
       allSubjects.add(subject);
     }
 
-    // Create dropdown items ensuring each value is unique
     final items = <DropdownMenuItem<String>>[];
 
     for (final subject in allSubjects.toList()..sort()) {
@@ -373,7 +552,13 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
         items.add(
           DropdownMenuItem(
             value: subject,
-            child: Text(subject),
+            child: Text(
+              subject,
+              style: TextStyle(
+                color: Colors.grey[800],
+                fontSize: 14,
+              ),
+            ),
           ),
         );
       }
@@ -387,164 +572,193 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
     return difficulties.map((diff) {
       return DropdownMenuItem(
         value: diff,
-        child: Text(diff),
+        child: Text(
+          diff,
+          style: TextStyle(
+            color: Colors.grey[800],
+            fontSize: 14,
+          ),
+        ),
       );
     }).toList();
   }
 
   Widget _buildQuestionCard(QuizQuestion question) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 5,
+            spreadRadius: 1,
+          ),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {},
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    question.question,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  onSelected: (value) {
-                    if (value == 'edit') {
-                      _showAddEditQuestionDialog(question: question);
-                    } else if (value == 'delete') {
-                      _showDeleteDialog(question.id, question.question);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit, size: 20),
-                          SizedBox(width: 8),
-                          Text('Edit'),
-                        ],
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        question.question,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.grey[900],
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const PopupMenuItem(
-                      value: 'delete',
+                    PopupMenuButton<String>(
+                      onSelected: (value) {
+                        if (value == 'edit') {
+                          _showAddEditQuestionDialog(question: question);
+                        } else if (value == 'delete') {
+                          _showDeleteDialog(question.id, question.question);
+                        }
+                      },
+                      icon: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[100],
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
+                      ),
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit, size: 20, color: Colors.blue),
+                              SizedBox(width: 8),
+                              Text('Edit'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete, color: Colors.red, size: 20),
+                              SizedBox(width: 8),
+                              Text('Delete', style: TextStyle(color: Colors.red)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: question.options.asMap().entries.map((entry) {
+                    int idx = entry.key;
+                    String option = entry.value;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
                         children: [
-                          Icon(Icons.delete, color: Colors.red, size: 20),
-                          SizedBox(width: 8),
-                          Text('Delete', style: TextStyle(color: Colors.red)),
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: idx == question.correctAnswer
+                                  ? Colors.green.withOpacity(0.2)
+                                  : Colors.grey.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: idx == question.correctAnswer
+                                    ? Colors.green
+                                    : Colors.grey.withOpacity(0.3),
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                String.fromCharCode(65 + idx),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: idx == question.correctAnswer
+                                      ? Colors.green
+                                      : Colors.grey[600],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              option,
+                              style: TextStyle(
+                                color: idx == question.correctAnswer
+                                    ? Colors.green
+                                    : Colors.grey[700],
+                                fontWeight: idx == question.correctAnswer
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                          ),
                         ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _getDifficultyColor(question.difficulty),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        question.difficulty,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        question.subject,
+                        style: TextStyle(
+                          color: Colors.blue[800],
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            // Options
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: question.options.asMap().entries.map((entry) {
-                int idx = entry.key;
-                String option = entry.value;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: idx == question.correctAnswer
-                              ? Colors.green.withOpacity(0.2)
-                              : Colors.grey.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: idx == question.correctAnswer
-                                ? Colors.green
-                                : Colors.grey.withOpacity(0.3),
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            String.fromCharCode(65 + idx), // A, B, C, D
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: idx == question.correctAnswer
-                                  ? Colors.green
-                                  : Colors.grey,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          option,
-                          style: TextStyle(
-                            color: idx == question.correctAnswer
-                                ? Colors.green
-                                : Colors.grey[700],
-                            fontWeight: idx == question.correctAnswer
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-            // Tags
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: _getDifficultyColor(question.difficulty),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    question.difficulty,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    question.subject,
-                    style: TextStyle(
-                      color: Colors.blue[800],
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -561,193 +775,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
       default:
         return Colors.grey;
     }
-  }
-
-  // Smart parser for copy-pasted questions
-  Map<String, dynamic> _parsePastedQuestion(String text) {
-    Map<String, dynamic> result = {
-      'question': text.trim(),
-      'options': ['', '', '', ''],
-      'correctAnswer': null,
-      'subject': 'Physics',
-      'difficulty': 'Medium',
-    };
-
-    try {
-      // Format 1: Question with [Correct: ...]
-      if (text.contains('[Correct:')) {
-        final questionEnd = text.indexOf('[Correct:');
-        result['question'] = text.substring(0, questionEnd).trim();
-        final correctStart = text.indexOf('[Correct:') + 9;
-        final correctEnd = text.indexOf(']', correctStart);
-        if (correctEnd != -1) {
-          final correctText = text.substring(correctStart, correctEnd).trim();
-          result['correctAnswer'] = _parseCorrectAnswer(correctText);
-        }
-      }
-
-      // Format 2: Question with (Answer: ...)
-      else if (text.contains('(Answer:')) {
-        final questionEnd = text.indexOf('(Answer:');
-        result['question'] = text.substring(0, questionEnd).trim();
-        final answerStart = text.indexOf('(Answer:') + 8;
-        final answerEnd = text.indexOf(')', answerStart);
-        if (answerEnd != -1) {
-          final answerText = text.substring(answerStart, answerEnd).trim();
-          result['correctAnswer'] = _parseCorrectAnswer(answerText);
-        }
-      }
-
-      // Format 3: Question with \nCorrect: ...
-      else if (text.contains('\nCorrect:')) {
-        final parts = text.split('\n');
-        result['question'] = parts[0].trim();
-        for (int i = 1; i < parts.length; i++) {
-          if (parts[i].startsWith('Correct:')) {
-            final answerText = parts[i].substring(8).trim();
-            result['correctAnswer'] = _parseCorrectAnswer(answerText);
-          }
-        }
-      }
-
-      // Format 4: Multiple Choice with A), B), C), D)
-      final optionRegex = RegExp(r'([A-D])\)\s*(.+?)(?=\s+[A-D]\)|$)', caseSensitive: false);
-      final matches = optionRegex.allMatches(text);
-      if (matches.length >= 2) {
-        final options = List<String>.filled(4, '');
-        for (final match in matches) {
-          final optionLetter = match.group(1)?.toUpperCase() ?? '';
-          final optionText = match.group(2)?.trim() ?? '';
-          if (optionLetter.isNotEmpty) {
-            final index = optionLetter.codeUnitAt(0) - 65; // A=0, B=1, C=2, D=3
-            if (index >= 0 && index < 4) {
-              options[index] = optionText;
-            }
-          }
-        }
-        result['options'] = options;
-
-        // Try to extract correct answer if marked with *
-        for (int i = 0; i < matches.length; i++) {
-          final match = matches.elementAt(i);
-          final optionText = match.group(2) ?? '';
-          if (optionText.contains('*') || optionText.contains('✓') || optionText.contains('[Correct]')) {
-            final optionLetter = match.group(1)?.toUpperCase() ?? '';
-            if (optionLetter.isNotEmpty) {
-              result['correctAnswer'] = optionLetter.codeUnitAt(0) - 65;
-              // Clean the option text
-              result['options'][optionLetter.codeUnitAt(0) - 65] =
-                  optionText.replaceAll('*', '').replaceAll('✓', '').replaceAll('[Correct]', '').trim();
-            }
-          }
-        }
-      }
-
-      // Format 5: JSON-like format
-      else if (text.contains('"question"') && text.contains('"options"')) {
-        try {
-          // Simple parsing for common JSON-like formats
-          if (text.contains('"question":')) {
-            final qStart = text.indexOf('"question":') + 11;
-            final qEnd = text.indexOf('",', qStart);
-            if (qEnd != -1) {
-              result['question'] = text.substring(qStart, qEnd).replaceAll('"', '').trim();
-            }
-          }
-
-          if (text.contains('"options":')) {
-            final optionsStart = text.indexOf('"options":') + 10;
-            final optionsEnd = text.indexOf(']', optionsStart);
-            if (optionsEnd != -1) {
-              final optionsText = text.substring(optionsStart, optionsEnd + 1);
-              // Simple array parsing
-              final optionMatches = RegExp(r'"([^"]+)"').allMatches(optionsText);
-              final options = <String>[];
-              for (final match in optionMatches) {
-                options.add(match.group(1)!);
-              }
-              for (int i = 0; i < options.length && i < 4; i++) {
-                result['options'][i] = options[i];
-              }
-            }
-          }
-
-          if (text.contains('"correctAnswer":')) {
-            final aStart = text.indexOf('"correctAnswer":') + 16;
-            final aEnd = text.indexOf(RegExp(r'[,\}]'), aStart);
-            if (aEnd != -1) {
-              final answerText = text.substring(aStart, aEnd).replaceAll('"', '').trim();
-              result['correctAnswer'] = _parseCorrectAnswer(answerText);
-            }
-          }
-        } catch (e) {
-          // If JSON parsing fails, continue with other formats
-        }
-      }
-
-      // Try to detect subject from question text
-      if (text.toLowerCase().contains('calculate') ||
-          text.toLowerCase().contains('equation') ||
-          text.toLowerCase().contains('integral') ||
-          text.toLowerCase().contains('derivative')) {
-        result['subject'] = 'Mathematics';
-      } else if (text.toLowerCase().contains('physics') ||
-          text.toLowerCase().contains('force') ||
-          text.toLowerCase().contains('energy') ||
-          text.toLowerCase().contains('velocity')) {
-        result['subject'] = 'Physics';
-      } else if (text.toLowerCase().contains('chemistry') ||
-          text.toLowerCase().contains('molecule') ||
-          text.toLowerCase().contains('reaction') ||
-          text.toLowerCase().contains('element')) {
-        result['subject'] = 'Chemistry';
-      } else if (text.toLowerCase().contains('biology') ||
-          text.toLowerCase().contains('cell') ||
-          text.toLowerCase().contains('dna') ||
-          text.toLowerCase().contains('organism')) {
-        result['subject'] = 'Biology';
-      } else if (text.toLowerCase().contains('program') ||
-          text.toLowerCase().contains('code') ||
-          text.toLowerCase().contains('algorithm') ||
-          text.toLowerCase().contains('software')) {
-        result['subject'] = 'Computer Science';
-      } else if (text.toLowerCase().contains('grammar') ||
-          text.toLowerCase().contains('literature') ||
-          text.toLowerCase().contains('write') ||
-          text.toLowerCase().contains('language')) {
-        result['subject'] = 'English';
-      }
-
-    } catch (e) {
-      print('Parsing error: $e');
-    }
-
-    return result;
-  }
-
-  int? _parseCorrectAnswer(String text) {
-    // Try to parse as letter (A, B, C, D)
-    if (text.length == 1) {
-      final letter = text.toUpperCase();
-      if (letter.codeUnitAt(0) >= 65 && letter.codeUnitAt(0) <= 68) {
-        return letter.codeUnitAt(0) - 65; // A=0, B=1, C=2, D=3
-      }
-    }
-
-    // Try to parse as number (0, 1, 2, 3)
-    final num = int.tryParse(text);
-    if (num != null && num >= 0 && num <= 3) {
-      return num;
-    }
-
-    // Try to parse common answer formats
-    final lowerText = text.toLowerCase();
-    if (lowerText == 'a' || lowerText == 'option a') return 0;
-    if (lowerText == 'b' || lowerText == 'option b') return 1;
-    if (lowerText == 'c' || lowerText == 'option c') return 2;
-    if (lowerText == 'd' || lowerText == 'option d') return 3;
-
-    return null;
   }
 
   void _showAddEditQuestionDialog({QuizQuestion? question}) {
@@ -768,7 +795,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
     String selectedSubject = isEditing ? question!.subject : 'Physics';
     String selectedDifficulty = isEditing ? question!.difficulty : 'Medium';
 
-    // Always use our fixed list of 5 subjects, sorted
     List<String> availableSubjects = List.from(_availableSubjects)..sort();
 
     showDialog(
@@ -782,7 +808,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Subject Dropdown - Only show the 5 fixed subjects
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
@@ -807,7 +832,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Difficulty Dropdown
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
@@ -827,17 +851,16 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Question TextField - Fixed height box
                     Container(
-                      height: 120, // Fixed height
+                      height: 120,
                       decoration: BoxDecoration(
                         border: Border.all(color: Colors.grey.withOpacity(0.3)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: TextField(
                         controller: questionController,
-                        maxLines: null, // Allow unlimited lines within fixed container
-                        expands: true, // Fill the container
+                        maxLines: null,
+                        expands: true,
                         textAlignVertical: TextAlignVertical.top,
                         decoration: const InputDecoration(
                           hintText: 'Enter your question here...',
@@ -848,7 +871,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Options with Radio buttons
                     const Text('Options (Select the correct one):'),
                     const SizedBox(height: 12),
                     ...List.generate(4, (index) {
@@ -866,7 +888,7 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Container(
-                                height: 50, // Fixed height for option boxes
+                                height: 50,
                                 decoration: BoxDecoration(
                                   border: Border.all(color: Colors.grey.withOpacity(0.3)),
                                   borderRadius: BorderRadius.circular(8),
@@ -898,7 +920,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
-                    // Validate
                     if (questionController.text.isEmpty) {
                       _showError('Please enter a question');
                       return;
@@ -921,7 +942,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                       return;
                     }
 
-                    // Check bounds after confirming it's not null
                     final correctAnswer = selectedCorrectAnswer!;
                     if (correctAnswer < 0 || correctAnswer >= optionControllers.length) {
                       _showError('Invalid correct answer selection');
@@ -933,7 +953,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                       return;
                     }
 
-                    // Validate subject is one of our allowed subjects
                     if (!_availableSubjects.contains(selectedSubject)) {
                       _showError('Please select a valid subject from the list');
                       return;
@@ -962,8 +981,8 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
                       }
 
                       Navigator.pop(context);
-                      _loadQuestions(); // Refresh the list
-                      _loadSubjects(); // Refresh subjects
+                      _loadQuestions();
+                      _loadSubjects();
 
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -991,7 +1010,6 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
     );
   }
 
-  // Helper method to build difficulty dropdown items for dialog
   List<DropdownMenuItem<String>> _buildDifficultyDialogItems() {
     const difficulties = ['Easy', 'Medium', 'Hard'];
     return difficulties.map((diff) {

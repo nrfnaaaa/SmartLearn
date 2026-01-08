@@ -1,7 +1,7 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:se_lab_project/firestore_service.dart';
 import 'package:se_lab_project/ai-quiz/quiz_question_screen.dart';
-import 'package:se_lab_project/ai-quiz/quiz_question_model.dart';
 
 class AIExplanationScreen extends StatefulWidget {
   final String userId;
@@ -26,9 +26,9 @@ class _AIExplanationScreenState extends State<AIExplanationScreen> {
 
   Future<void> _loadSubjectsAndScores() async {
     final subjects = await _firestoreService.getSubjects();
-    final scores = await _firestoreService.getUserAverageScores(widget.userId);
+    final scores =
+    await _firestoreService.getUserAverageScores(widget.userId);
 
-    // Sort subjects by lowest score first (highest priority)
     subjects.sort((a, b) {
       final scoreA = scores[a] ?? 0.0;
       final scoreB = scores[b] ?? 0.0;
@@ -83,16 +83,24 @@ class _AIExplanationScreenState extends State<AIExplanationScreen> {
   Future<void> _startQuiz(String subject, String difficulty) async {
     setState(() => _isLoading = true);
 
-    final questions = await _firestoreService.getQuestions(subject, difficulty);
+    final allQuestions =
+    await _firestoreService.getQuestions(subject, difficulty);
 
     setState(() => _isLoading = false);
 
-    if (questions.isEmpty) {
+    if (allQuestions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No questions available for this subject/difficulty')),
+        const SnackBar(
+          content:
+          Text('No questions available for this subject/difficulty'),
+        ),
       );
       return;
     }
+
+    allQuestions.shuffle(Random());
+    final questions =
+    allQuestions.length > 6 ? allQuestions.take(6).toList() : allQuestions;
 
     Navigator.push(
       context,
@@ -116,143 +124,149 @@ class _AIExplanationScreenState extends State<AIExplanationScreen> {
       );
     }
 
-    // Find the subject with the highest priority (lowest score)
     String highestPrioritySubject = '';
     double lowestScore = 100.0;
-    if (_subjects.isNotEmpty) {
-      for (var subject in _subjects) {
-        final score = _subjectScores[subject] ?? 0.0;
-        if (score < lowestScore) {
-          lowestScore = score;
-          highestPrioritySubject = subject;
-        }
+
+    for (final subject in _subjects) {
+      final score = _subjectScores[subject] ?? 0.0;
+      if (score < lowestScore) {
+        lowestScore = score;
+        highestPrioritySubject = subject;
       }
     }
+
     final recommendedDifficulty = _determineDifficulty(lowestScore);
     final priorityLevel = _determinePriority(lowestScore);
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF6F7FB),
       body: Column(
         children: [
-          // Curved header
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 50, 20, 32),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFFB14DFF), Color(0xFFFF4D8D)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Back arrow
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ),
+          SafeArea(
+            bottom: false, // protect top only
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFB14DFF), Color(0xFFFF4D8D)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(width: 12),
-
-                // AI Recommendations title aligned with arrow
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      SizedBox(height: 4),
-                      Text(
-                        'AI Recommendations',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(32),
+                  bottomRight: Radius.circular(32),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
-                      SizedBox(height: 6),
-                      Text(
-                        'See which subjects need your attention and start quizzes at the recommended difficulty.',
-                        style: TextStyle(color: Colors.white70, fontSize: 14),
+                      const SizedBox(width: 15),
+                      const Expanded(
+                        child: Text(
+                          'AI Recommendations',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 22,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      'Personalized learning paths based on your performance',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-
-          const SizedBox(height: 16),
-
-          // Highlight box for highest priority subject
+          const SizedBox(height: 12),
           if (highestPrioritySubject.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade100,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 6,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF9A00FF), Color(0xFFFF3D9A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Priority Subject: $highestPrioritySubject',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.auto_awesome,
+                      color: Colors.white, size: 34),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'AI Recommendation',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your average score in $highestPrioritySubject is '
+                        '${lowestScore.toStringAsFixed(1)}%. '
+                        'Based on this, we recommend practicing at '
+                        '$recommendedDifficulty difficulty to improve your performance.',
+                    style: const TextStyle(
+                        color: Colors.white70, height: 1.4),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Priority: $priorityLevel',
+                    style: TextStyle(
+                      color: _getPriorityColor(priorityLevel),
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Recommended Difficulty: $recommendedDifficulty',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Priority Level: $priorityLevel',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: _getPriorityColor(priorityLevel)),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'You should focus on this subject first to improve your score.',
-                      style: TextStyle(fontSize: 13, color: Colors.black87),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
 
           const SizedBox(height: 16),
 
-          // List of all subjects
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: ListView.builder(
                 itemCount: _subjects.length,
                 itemBuilder: (context, index) {
@@ -280,26 +294,26 @@ class _AIExplanationScreenState extends State<AIExplanationScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Subject & difficulty with colored tag
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment:
+                            MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                subject,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 16),
-                              ),
+                              Text(subject,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold)),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: _getDifficultyColor(difficulty),
-                                  borderRadius: BorderRadius.circular(8),
+                                  color:
+                                  _getDifficultyColor(difficulty),
+                                  borderRadius:
+                                  BorderRadius.circular(8),
                                 ),
                                 child: Text(
                                   difficulty,
                                   style: const TextStyle(
-                                      color: Colors.white, fontWeight: FontWeight.bold),
+                                      color: Colors.white),
                                 ),
                               ),
                             ],
@@ -307,24 +321,25 @@ class _AIExplanationScreenState extends State<AIExplanationScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'Avg Score: ${avgScore.toStringAsFixed(1)}%',
-                            style: const TextStyle(color: Colors.grey),
+                            style:
+                            const TextStyle(color: Colors.grey),
                           ),
                           const SizedBox(height: 12),
-
-                          // Full-width Priority bar
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             decoration: BoxDecoration(
                               color: _getPriorityColor(priority),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius:
+                              BorderRadius.circular(8),
                             ),
                             child: Center(
                               child: Text(
                                 'Priority: $priority',
                                 style: const TextStyle(
                                     color: Colors.white,
-                                    fontWeight: FontWeight.bold),
+                                    fontWeight:
+                                    FontWeight.bold),
                               ),
                             ),
                           ),

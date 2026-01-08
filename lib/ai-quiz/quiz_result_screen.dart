@@ -52,7 +52,6 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
               ),
             ),
 
-            // Score display
             Container(
               padding: const EdgeInsets.all(24),
               margin: const EdgeInsets.only(bottom: 32),
@@ -106,7 +105,6 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                     ),
                   ),
 
-                  // Performance feedback
                   const SizedBox(height: 20),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -142,11 +140,8 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                 ],
               ),
             ),
-
-            // Action buttons - PROFESSIONAL PHRASING
             Column(
               children: [
-                // Option 1: Attempt Quiz Again (Professional phrasing)
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
@@ -161,13 +156,12 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                       side: const BorderSide(color: Color(0xFF5B6CFF)),
                     ),
                     onPressed: () {
-                      Navigator.pop(context); // Go back to retry quiz
+                      Navigator.pop(context);
                     },
                   ),
                 ),
                 const SizedBox(height: 16),
 
-                // Option 2: Return to Dashboard (Main action)
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(

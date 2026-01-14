@@ -39,6 +39,8 @@ dependencies:
   fl_chart: ^0.66.0
   flutter_local_notifications: ^17.2.3
   http: ^1.1.0
+  flutter_pdfview: ^1.3.2
+  path_provider: ^2.1.2
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -73,6 +75,17 @@ flutter:
     - assets/images/lecturer.png
     - assets/images/quiz.png
     - assets/images/student.png
+    - assets/pdfs/maths1.pdf
+    - assets/pdfs/csalgorithms.pdf
+    - assets/pdfs/cscn.pdf
+    - assets/pdfs/csdsa.pdf
+    - assets/pdfs/csmlf.pdf
+    - assets/pdfs/cspython.pdf
+    - assets/pdfs/physics.pdf
+    - assets/pdfs/csall.pdf
+    - assets/pdfs/mathsall.pdf
+    - assets/pdfs/physicsall.pdf
+    - assets/pdfs/demo_material.pdf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

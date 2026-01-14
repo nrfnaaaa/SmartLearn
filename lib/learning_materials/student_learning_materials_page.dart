@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'models.dart';
 import 'package:se_lab_project/services/material_service.dart';
+import 'pdf_viewer_screen.dart';
 
 class LearningMaterialsPage extends StatefulWidget {
   final AppUser user;
@@ -23,6 +24,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
   String _selectedCategory = 'All';
   String _searchQuery = '';
 
+  // --- ICONS & COLORS CONFIGURATION ---
   static const Map<String, String> categoryIcons = {
     'Mathematics': '📐',
     'Computer Science': '💻',
@@ -41,6 +43,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
     'English': {'color': Colors.indigo, 'bgColor': Color(0xFFEEF2FF)},
   };
 
+  // --- DUMMY DATA FOR VIDEOS/AUDIO ---
   final List<VideoResource> videoResources = [
     VideoResource(title: 'Introduction to Calculus', duration: '45:30', views: '12.5K'),
     VideoResource(title: 'Data Structures Explained', duration: '52:15', views: '18.2K'),
@@ -54,6 +57,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
     AudioLecture(title: 'Science Explained Simply', episodes: 32, duration: '12h 45m'),
   ];
 
+  // --- STREAMS ---
   Stream<List<LearningMaterial>> get _materialsStream {
     var query = _firestore
         .collection('learning_materials')
@@ -64,15 +68,9 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
           .map((doc) => LearningMaterial.fromMap(doc.data(), doc.id))
           .where((material) {
         if (_searchQuery.isNotEmpty) {
-          final matchesSearch = material.title
-              .toLowerCase()
-              .contains(_searchQuery.toLowerCase()) ||
-              material.category
-                  .toLowerCase()
-                  .contains(_searchQuery.toLowerCase()) ||
-              material.uploadedBy
-                  .toLowerCase()
-                  .contains(_searchQuery.toLowerCase());
+          final matchesSearch = material.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              material.category.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              material.uploadedBy.toLowerCase().contains(_searchQuery.toLowerCase());
           if (!matchesSearch) return false;
         }
         if (_selectedCategory != 'All') {
@@ -84,10 +82,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
   }
 
   Stream<List<String>> get _categoriesStream {
-    return _firestore
-        .collection('learning_materials')
-        .snapshots()
-        .map((snapshot) {
+    return _firestore.collection('learning_materials').snapshots().map((snapshot) {
       final categories = <String>{'All'};
       for (var doc in snapshot.docs) {
         final category = doc.data()['category'] as String?;
@@ -110,40 +105,54 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
     });
   }
 
-  Future<void> _handleDownload(String materialId, String materialName) async {
-    try {
-      await _materialService.incrementDownloads(materialId);
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Download Started'),
-          content:
-          Text('Downloading: $materialName\n\nDownload count will be updated.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
-    } catch (e) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Download Error'),
-          content: Text('Error downloading: $e'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
+  // --- FILE PATH SWITCHER LOGIC ---
+  String _getFilePathForMaterial(String title, String category) {
+    // 1. Check for specific titles first
+    if (title.contains('Calculus')) return 'assets/pdfs/maths1.pdf';
+    if (title.contains('Python')) return 'assets/pdfs/cspython.pdf';
+    if (title.contains('Quantum')) return 'assets/pdfs/physics.pdf';
+    if (title.contains('Data Structures')) return 'assets/pdfs/csdsa.pdf';
+    if (title.contains('Algorithms')) return 'assets/pdfs/csalgorithms.pdf';
+    if (title.contains('Machine')) return 'assets/pdfs/csmlf.pdf';
+    if (title.contains('Networks')) return 'assets/pdfs/cscn.pdf';
+
+
+    // 2. If no specific title matches, fall back to the generic CATEGORY file
+    switch (category) {
+      case 'Mathematics':
+        return 'assets/pdfs/mathsall.pdf';
+      case 'Computer Science':
+        return 'assets/pdfs/csall.pdf';
+      case 'Physics':
+        return 'assets/pdfs/physicsall.pdf';
+      default:
+        return 'assets/pdfs/demo_material.pdf'; // Final fallback
     }
   }
 
+  // --- DOWNLOAD HANDLER ---
+  Future<void> _handleDownload(String materialId, String materialName, String category) async {
+    try {
+      // 1. Increment download count in Firebase
+      await _materialService.incrementDownloads(materialId);
+
+      // 2. Get the correct local path using the switcher above
+      String assetPath = _getFilePathForMaterial(materialName, category);
+
+      if (mounted) {
+        // 3. Show the dialog with the SPECIFIC path
+        _showDownloadSuccessDialog(context, materialName, assetPath);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  // --- UI BUILD METHOD ---
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -178,19 +187,15 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Center(
-                          child: Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
+                          child: Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
                         ),
                       ),
                     ),
                     const SizedBox(width: 15),
-                    Expanded(
+                    const Expanded(
                       child: Text(
                         'Learning Materials',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
                           fontSize: 22,
@@ -214,31 +219,20 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                     ],
                   ),
                   child: TextField(
-                    onChanged: (value) {
-                      setState(() {
-                        _searchQuery = value;
-                      });
-                    },
+                    onChanged: (value) => setState(() => _searchQuery = value),
                     decoration: InputDecoration(
                       hintText: 'Search materials...',
                       hintStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
                       prefixIcon: Container(
                         margin: const EdgeInsets.only(left: 4),
-                        child: Icon(Icons.search_rounded,
-                            color: Colors.white.withOpacity(0.8), size: 22),
+                        child: Icon(Icons.search_rounded, color: Colors.white.withOpacity(0.8), size: 22),
                       ),
                       border: InputBorder.none,
-                      contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
-                        icon: Icon(Icons.clear_rounded,
-                            color: Colors.white.withOpacity(0.8)),
-                        onPressed: () {
-                          setState(() {
-                            _searchQuery = '';
-                          });
-                        },
+                        icon: Icon(Icons.clear_rounded, color: Colors.white.withOpacity(0.8)),
+                        onPressed: () => setState(() => _searchQuery = ''),
                       )
                           : null,
                     ),
@@ -252,9 +246,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                   child: StreamBuilder<List<String>>(
                     stream: _categoriesStream,
                     builder: (context, snapshot) {
-                      if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                        return const SizedBox();
-                      }
+                      if (!snapshot.hasData || snapshot.data!.isEmpty) return const SizedBox();
                       final categories = snapshot.data!;
                       return ListView.builder(
                         scrollDirection: Axis.horizontal,
@@ -262,50 +254,28 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                         itemBuilder: (context, index) {
                           final category = categories[index];
                           final isSelected = _selectedCategory == category;
-
                           return Padding(
-                            padding: EdgeInsets.only(
-                              right: 10,
-                              left: index == 0 ? 0 : 0,
-                            ),
+                            padding: EdgeInsets.only(right: 10, left: index == 0 ? 0 : 0),
                             child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _selectedCategory =
-                                  isSelected ? 'All' : category;
-                                });
-                              },
+                              onTap: () => setState(() => _selectedCategory = isSelected ? 'All' : category),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 10,
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                                 decoration: BoxDecoration(
                                   color: isSelected ? Colors.white : Colors.transparent,
                                   borderRadius: BorderRadius.circular(25),
                                   border: Border.all(
-                                    color: isSelected
-                                        ? Colors.white
-                                        : Colors.white.withOpacity(0.4),
+                                    color: isSelected ? Colors.white : Colors.white.withOpacity(0.4),
                                     width: isSelected ? 0 : 1.5,
                                   ),
                                   boxShadow: isSelected
-                                      ? [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.1),
-                                      blurRadius: 8,
-                                      spreadRadius: 1,
-                                    ),
-                                  ]
+                                      ? [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, spreadRadius: 1)]
                                       : null,
                                 ),
                                 child: Center(
                                   child: Text(
                                     category,
                                     style: TextStyle(
-                                      color: isSelected
-                                          ? const Color(0xFF2563EB)
-                                          : Colors.white,
+                                      color: isSelected ? const Color(0xFF2563EB) : Colors.white,
                                       fontWeight: FontWeight.w600,
                                       fontSize: 13,
                                     ),
@@ -331,11 +301,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return Center(
-                      child: Text(
-                        'Error loading materials: ${snapshot.error}',
-                        style: const TextStyle(color: Colors.red),
-                      ));
+                  return Center(child: Text('Error: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
                 }
                 final groupedMaterials = snapshot.data ?? {};
                 if (groupedMaterials.isEmpty) {
@@ -354,42 +320,25 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
                             style: TextStyle(color: Colors.grey[600]),
                             textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Lecturers will upload materials soon',
-                            style: TextStyle(color: Colors.grey[500], fontSize: 12),
-                          ),
                         ],
                       ),
                     ),
                   );
                 }
-
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      /// STUDY NOTES
                       Text(
                         'Study Notes & PDFs',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[900],
-                        ),
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.grey[900]),
                       ),
                       const SizedBox(height: 16),
                       ..._buildStudyNotes(groupedMaterials),
-
                       const SizedBox(height: 24),
-
-                      /// VIDEO RESOURCES
                       _buildVideoSection(),
-
                       const SizedBox(height: 24),
-
-                      /// AUDIO RESOURCES
                       _buildAudioSection(),
                     ],
                   ),
@@ -402,7 +351,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
     );
   }
 
-  /// STUDY NOTES WIDGETS
+  // --- WIDGET BUILDERS ---
   List<Widget> _buildStudyNotes(Map<String, List<LearningMaterial>> groupedMaterials) {
     return groupedMaterials.entries.map((entry) {
       final category = entry.key;
@@ -476,33 +425,37 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.title, style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey[900])),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text('${item.chapters} chapters', style: const TextStyle(color: Color(0xFF666666), fontSize: 12)),
-                    const SizedBox(width: 8),
-                    const Text('•', style: TextStyle(color: Colors.grey)),
-                    const SizedBox(width: 8),
-                    Text(item.size, style: const TextStyle(color: Color(0xFF666666), fontSize: 12)),
-                    const SizedBox(width: 8),
-                    const Text('•', style: TextStyle(color: Colors.grey)),
-                    const SizedBox(width: 8),
-                    Icon(Icons.download, size: 12, color: Colors.grey[600]),
-                    const SizedBox(width: 2),
-                    Text('${item.downloads}', style: const TextStyle(color: Color(0xFF666666), fontSize: 12)),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text('Uploaded by: ${item.uploadedBy} • ${item.formattedDate}', style: const TextStyle(color: Color(0xFF888888), fontSize: 11)),
-              ],
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // ON TAP: Download Logic
+              onTap: () => _handleDownload(item.id, item.title, item.category),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.title, style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey[900])),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Text('${item.chapters} chapters', style: const TextStyle(color: Color(0xFF666666), fontSize: 12)),
+                      const SizedBox(width: 8),
+                      const Text('•', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(width: 8),
+                      Text(item.size, style: const TextStyle(color: Color(0xFF666666), fontSize: 12)),
+                      const SizedBox(width: 8),
+                      Icon(Icons.download, size: 12, color: Colors.grey[600]),
+                      const SizedBox(width: 2),
+                      Text('${item.downloads}', style: const TextStyle(color: Color(0xFF666666), fontSize: 12)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text('Uploaded by: ${item.uploadedBy} • ${item.formattedDate}', style: const TextStyle(color: Color(0xFF888888), fontSize: 11)),
+                ],
+              ),
             ),
           ),
+          // Download Button
           GestureDetector(
-            onTap: () => _handleDownload(item.id, item.title),
+            onTap: () => _handleDownload(item.id, item.title, item.category),
             child: Container(
               width: 40,
               height: 40,
@@ -515,7 +468,7 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
     );
   }
 
-  /// VIDEO SECTION
+  // --- VIDEO & AUDIO SECTIONS ---
   Widget _buildVideoSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -523,28 +476,15 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('Video Lectures', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.grey[900])),
           TextButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Video library - Coming Soon!')));
-            },
-            child: const Row(
-              children: [
-                Text('View All', style: TextStyle(color: Color(0xFF2563EB))),
-                Icon(Icons.chevron_right, size: 16, color: Color(0xFF2563EB)),
-              ],
-            ),
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Coming Soon!'))),
+            child: const Row(children: [Text('View All', style: TextStyle(color: Color(0xFF2563EB))), Icon(Icons.chevron_right, size: 16, color: Color(0xFF2563EB))]),
           )
         ]),
         const SizedBox(height: 16),
         Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [BoxShadow(color: Colors.black.withAlpha(13), blurRadius: 5, spreadRadius: 1)],
-          ),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withAlpha(13), blurRadius: 5, spreadRadius: 1)]),
           padding: const EdgeInsets.all(20),
-          child: Column(
-            children: videoResources.map((video) => _buildVideoCard(video)).toList(),
-          ),
+          child: Column(children: videoResources.map((video) => _buildVideoCard(video)).toList()),
         ),
       ],
     );
@@ -553,52 +493,16 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
   Widget _buildVideoCard(VideoResource video) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFFEE2E2), Color(0xFFFCE7F3)], begin: Alignment.centerLeft, end: Alignment.centerRight),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Playing: ${video.title}')));
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(colors: [Color(0xFFEF4444), Color(0xFFEC4899)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                  ),
-                  child: const Icon(Icons.videocam, color: Colors.white, size: 32),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(video.title, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF333333))),
-                    const SizedBox(height: 4),
-                    Row(children: [
-                      Text(video.duration, style: const TextStyle(color: Color(0xFF666666))),
-                      const Text(' • ', style: TextStyle(color: Color(0xFF666666))),
-                      Text('${video.views} views', style: const TextStyle(color: Color(0xFF666666))),
-                    ])
-                  ]),
-                ),
-                const Icon(Icons.play_circle_filled, color: Color(0xFFEF4444), size: 30),
-              ],
-            ),
-          ),
-        ),
+      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFEE2E2), Color(0xFFFCE7F3)], begin: Alignment.centerLeft, end: Alignment.centerRight), borderRadius: BorderRadius.circular(16)),
+      child: ListTile(
+        leading: Container(width: 50, height: 50, decoration: BoxDecoration(color: Colors.red[100], borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.videocam, color: Colors.red)),
+        title: Text(video.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text('${video.duration} • ${video.views} views'),
+        trailing: const Icon(Icons.play_circle_filled, color: Colors.red),
       ),
     );
   }
 
-  /// AUDIO SECTION
   Widget _buildAudioSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -606,28 +510,15 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('Audio Lectures', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.grey[900])),
           TextButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Audio library - Coming Soon!')));
-            },
-            child: const Row(
-              children: [
-                Text('View All', style: TextStyle(color: Color(0xFF2563EB))),
-                Icon(Icons.chevron_right, size: 16, color: Color(0xFF2563EB)),
-              ],
-            ),
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Coming Soon!'))),
+            child: const Row(children: [Text('View All', style: TextStyle(color: Color(0xFF2563EB))), Icon(Icons.chevron_right, size: 16, color: Color(0xFF2563EB))]),
           )
         ]),
         const SizedBox(height: 16),
         Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [BoxShadow(color: Colors.black.withAlpha(13), blurRadius: 5, spreadRadius: 1)],
-          ),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withAlpha(13), blurRadius: 5, spreadRadius: 1)]),
           padding: const EdgeInsets.all(20),
-          child: Column(
-            children: audioLectures.map((audio) => _buildAudioCard(audio)).toList(),
-          ),
+          child: Column(children: audioLectures.map((audio) => _buildAudioCard(audio)).toList()),
         ),
       ],
     );
@@ -636,69 +527,128 @@ class _LearningMaterialsPageState extends State<LearningMaterialsPage> {
   Widget _buildAudioCard(AudioLecture audio) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFFAF5FF), Color(0xFFEFF6FF)], begin: Alignment.centerLeft, end: Alignment.centerRight),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Playing: ${audio.title}')));
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF3B82F6)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                  ),
-                  child: const Icon(Icons.headphones, color: Colors.white, size: 32),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(audio.title, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF333333))),
-                    const SizedBox(height: 4),
-                    Row(children: [
-                      Text('${audio.episodes} episodes', style: const TextStyle(color: Color(0xFF666666))),
-                      const Text(' • ', style: TextStyle(color: Color(0xFF666666))),
-                      Text(audio.duration, style: const TextStyle(color: Color(0xFF666666))),
-                    ])
-                  ]),
-                ),
-                const Icon(Icons.play_circle_filled, color: Color(0xFF8B5CF6), size: 30),
-              ],
-            ),
-          ),
-        ),
+      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFAF5FF), Color(0xFFEFF6FF)], begin: Alignment.centerLeft, end: Alignment.centerRight), borderRadius: BorderRadius.circular(16)),
+      child: ListTile(
+        leading: Container(width: 50, height: 50, decoration: BoxDecoration(color: Colors.blue[100], borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.headphones, color: Colors.blue)),
+        title: Text(audio.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text('${audio.episodes} episodes • ${audio.duration}'),
+        trailing: const Icon(Icons.play_circle_filled, color: Colors.blue),
       ),
     );
   }
 
+  // --- HELPERS ---
   int _calculateTotalDownloads(List<LearningMaterial> materials) {
     return materials.fold(0, (sum, material) => sum + material.downloads);
   }
 
   IconData _getFileTypeIcon(String type) {
     switch (type.toUpperCase()) {
-      case 'PDF':
-        return Icons.picture_as_pdf;
-      case 'PPT':
-        return Icons.slideshow;
-      case 'DOCX':
-        return Icons.description;
-      case 'VIDEO':
-        return Icons.video_library;
-      case 'AUDIO':
-        return Icons.audiotrack;
-      default:
-        return Icons.insert_drive_file;
+      case 'PDF': return Icons.picture_as_pdf;
+      case 'PPT': return Icons.slideshow;
+      case 'DOCX': return Icons.description;
+      case 'VIDEO': return Icons.video_library;
+      case 'AUDIO': return Icons.audiotrack;
+      default: return Icons.insert_drive_file;
     }
+  }
+
+  // --- CUSTOM POPUP DIALOG (CLEAN VERSION) ---
+  void _showDownloadSuccessDialog(BuildContext context, String fileName, String assetPath) {
+    const Color themeColor = Color(0xFF2563EB);
+    final Color lightThemeColor = const Color(0xFFE3F2FD);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.white,
+        contentPadding: EdgeInsets.zero,
+        titlePadding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: themeColor, width: 3),
+        ),
+        title: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            color: themeColor,
+            borderRadius: BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 60, height: 60,
+                decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 8, offset: const Offset(0, 4))]),
+                child: const Center(child: Icon(Icons.file_download_done_rounded, size: 32, color: themeColor)),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Download\nComplete!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white, height: 1.1)),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(20)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.check_circle, color: Colors.white, size: 14), SizedBox(width: 6), Text('SAVED TO DEVICE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10))]),
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ),
+        content: Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: lightThemeColor, borderRadius: BorderRadius.circular(12), border: Border.all(color: themeColor.withOpacity(0.3))),
+                child: Column(
+                  children: [
+                    const Icon(Icons.description, color: themeColor, size: 30),
+                    const SizedBox(height: 8),
+                    Text(fileName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
+                    const SizedBox(height: 4),
+                    Text('Ready for offline viewing', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(color: Colors.grey[50], borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(16), bottomRight: Radius.circular(16)), border: Border.all(color: Colors.grey[200]!)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => PdfViewerScreen(assetPath: assetPath, title: fileName),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.visibility_outlined, color: themeColor),
+                  label: const Text('Open File', style: TextStyle(color: themeColor, fontWeight: FontWeight.w600)),
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: themeColor))),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(backgroundColor: themeColor, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), elevation: 3),
+                  child: const Text('GOT IT', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

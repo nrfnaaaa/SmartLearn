@@ -723,6 +723,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               reservedSize: 30,
               interval: 1,
               getTitlesWidget: (value, meta) {
+                // SIMULATED CR-03: Improve analytics chart label readability
                 final index = value.toInt();
               
                 if (index >= 0 && index < data.performanceOverTime.length) {
@@ -806,6 +807,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 final index = value.toInt();
                 if (index >= 0 && index < topics.length) {
                   return Padding(
+                    // SIMULATED CR-03: Improve analytics chart label readability
                     padding: const EdgeInsets.only(top: 4.0),
                     child: SizedBox(
                       width: 65,

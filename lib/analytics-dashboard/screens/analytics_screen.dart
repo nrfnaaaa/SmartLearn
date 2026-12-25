@@ -723,11 +723,24 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               reservedSize: 30,
               interval: 1,
               getTitlesWidget: (value, meta) {
-                final index = value.toInt() + 1;
-                return Text(
-                  index <= data.performanceOverTime.length ? 'Attempt $index' : '',
-                  style: const TextStyle(fontSize: 10, color: Colors.grey),
-                );
+                // SIMULATED CR-03: Improve analytics chart label readability
+                final index = value.toInt();
+              
+                if (index >= 0 && index < data.performanceOverTime.length) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Quiz ${index + 1}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  );
+                }
+              
+                return const SizedBox.shrink();
               },
             ),
           ),
@@ -794,12 +807,21 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 final index = value.toInt();
                 if (index >= 0 && index < topics.length) {
                   return Padding(
+                    // SIMULATED CR-03: Improve analytics chart label readability
                     padding: const EdgeInsets.only(top: 4.0),
-                    child: Text(
-                      topics[index],
-                      style: const TextStyle(fontSize: 10, color: Colors.grey),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: SizedBox(
+                      width: 65,
+                      child: Text(
+                        topics[index],
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   );
                 }
@@ -817,6 +839,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 width: 20,
                 color: _getTopicColor(topics[i]),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                rodStackItems: [],
               ),
             ],
           );
@@ -856,12 +879,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               : Colors.red;
           return PieChartSectionData(
             value: e.value,
-            title: '${e.key}\n${e.value.toInt()}%',
+            title: '${e.key}\n${e.value.toStringAsFixed(1)}%',
             color: color,
             radius: 60,
             titleStyle: const TextStyle(
               color: Colors.white,
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
             ),
           );

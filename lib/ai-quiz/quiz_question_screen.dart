@@ -91,7 +91,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   void _submitAnswer() {
     if (_selectedAnswer == null) return;
     
-    // I solve the problem when user double click skip the question but now ignore extra clicks
+    // SIMULATED CR-01: Ignore extra clicks when the user double-clicks, so no question is skipped
     if (_isCorrect.length > _currentQuestionIndex) return;
 
     final question = widget.questions[_currentQuestionIndex];

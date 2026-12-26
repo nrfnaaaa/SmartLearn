@@ -39,18 +39,31 @@ class LearningMaterial {
     };
   }
 
+  //Simulated CR-04:safe defaults for invalid Firestore type
   factory LearningMaterial.fromMap(Map<String, dynamic> data, String id) {
+    String text(String key, [String fallback = '']) {
+      final value = data[key];
+      return value is String ? value : fallback;
+    }
+
+    int number(String key) {
+      final value = data[key];
+      return value is num && value.isFinite ? value.toInt() : 0;
+    }
+
+    final date = data['uploadDate'];
+
     return LearningMaterial(
       id: id,
-      title: data['title'] ?? '',
-      category: data['category'] ?? '',
-      type: data['type'] ?? 'PDF',
-      size: data['size'] ?? '0 MB',
-      chapters: data['chapters'] ?? 0,
-      uploadDate: data['uploadDate'] ?? Timestamp.now(),
-      downloads: data['downloads'] ?? 0,
-      uploadedBy: data['uploadedBy'] ?? '',
-      uploadedById: data['uploadedById'] ?? '', // Added
+      title: text('title'),
+      category: text('category'),
+      type: text('type', 'PDF'),
+      size: text('size', '0 MB'),
+      chapters: number('chapters'),
+      uploadDate: date is Timestamp ? date : Timestamp.now(),
+      downloads: number('downloads'),
+      uploadedBy: text('uploadedBy'),
+      uploadedById: text('uploadedById'),
     );
   }
 
@@ -93,7 +106,8 @@ class AppUser {
       fullName: data['fullName'] ?? '',
       email: data['email'] ?? '',
       role: data['role'] ?? 'student',
-      profileComplete: data['profileComplete'] ?? false, // Make sure this is included
+      profileComplete:
+          data['profileComplete'] ?? false, // Make sure this is included
       materialsCount: data['materialsCount'] ?? 0,
       questionsCount: data['questionsCount'] ?? 0,
       studentsCount: data['studentsCount'] ?? 0,

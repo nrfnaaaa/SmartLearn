@@ -115,6 +115,8 @@ class NotificationHelper {
       print('User granted permission');
     } else {
       print('User declined or has not accepted permission');
+      // SIMULATED CR-02: Tell the user how to enable notifications after refusal
+      print('SIMULATED CR-02: Notifications are off. Enable them in Settings > Apps > SmartLearn > Notifications.');
     }
   }
 
